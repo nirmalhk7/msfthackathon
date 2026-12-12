@@ -170,3 +170,8 @@ spacerace-docs/
 
 # MCP config can hold tokens
 .mcp.json
+
+# shared recorder export for the team (token-free)
+!shared/*.sqlite
+*.sqlite-shm
+*.sqlite-wal
