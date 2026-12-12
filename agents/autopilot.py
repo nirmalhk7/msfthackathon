@@ -82,6 +82,26 @@ def mission_usd(design):
     return designs.build_usd(design) + ROCKET_USD + FUEL_USD
 
 
+def recent_debris(dest, ticks=200):
+    """Mean debris at `dest` over the last `ticks` ticks, from our own evaluate log. A satellite
+    lives through the average, not through the clean moment it was launched in."""
+    seen = {}
+    if os.path.exists(LOG):
+        for line in open(LOG).readlines()[-4000:]:
+            r = json.loads(line)
+            if r.get("event") != "evaluate":
+                continue
+            rows = [{"c": r["best"], "debris_t": r["debris_t"]}] + (r.get("others") or [])
+            for o in rows:
+                if o["c"].endswith("@" + dest) and o.get("debris_t") is not None:
+                    seen[r["tick"]] = o["debris_t"]
+    if not seen:
+        return None
+    hi = max(seen)
+    vals = [v for t, v in seen.items() if t > hi - ticks]
+    return sum(vals) / len(vals)
+
+
 def evaluate(only=None, credit_drawn=0.0):
     """Score every candidate (or just `only`) on fresh conditions; best-first with the gate result.
     A cash shortfall under the floor can be borrowed, if the plan still pays after fee + interest."""
@@ -91,7 +111,9 @@ def evaluate(only=None, credit_drawn=0.0):
     for key, dest in ([only] if only else CANDIDATES):
         d = designs.DESIGNS[key]
         cost = mission_usd(d)
-        snap = conditions.snapshot(dest, d, cost)
+        avg = recent_debris(dest)
+        snap = conditions.snapshot(dest, d, cost, debris_for_ev=avg)
+        snap["debris_avg_t"] = round(avg, 2) if avg is not None else None
         why = policy.check_drift(snap, snap)          # same snapshot twice = absolute rules only
         borrow, ev_net = 0.0, snap["ev"]
         short = floor - (snap["cash"] - cost)
@@ -212,7 +234,7 @@ def main():
             streak = st["go_streak"].get(key, 0) + 1 if best["go"] else 0
             st["go_streak"] = {key: streak} if best["go"] else {}
             log("evaluate", best=key, go=best["go"], streak=streak, tick=best["tick"], debris_t=best["debris_t"],
-                price=best["price"], ev=best["ev"], borrow=best["borrow"], ev_net=best["ev_net"], credit_drawn=drawn, ticks_left=best["ticks_left"], why=best["why"],
+                price=best["price"], ev=best["ev"], debris_avg_t=best["debris_avg_t"], borrow=best["borrow"], ev_net=best["ev_net"], credit_drawn=drawn, ticks_left=best["ticks_left"], why=best["why"],
                 others=[{"c": "%s@%s" % (c["design"], c["dest"]), "go": c["go"], "ev": c["ev"],
                          "debris_t": c["debris_t"]} for c in cands[1:]])
             launched_count = sum(1 for m in st["missions"] if m.get("closed") != "aborted_pre_build")
