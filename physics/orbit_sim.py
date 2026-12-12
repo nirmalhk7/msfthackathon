@@ -45,15 +45,22 @@ def craft(kind):
                    
                     base_heat=ROCKET_FIT["heat"], ind_heat=0.0, reject=ROCKET_FIT["reject"], battery=60.0,
                     heat_cap=ROCKET_FIT["cap"], cryo=True, pflops=0.0, beam_mw=0.0, cost=0)
+    if kind.startswith("mods:"):       # custom design: --mods frame_orbital,solar_power_transmitter,...
+        return _from_mods(kind, kind[5:].split(","))
     mods = {"compute": ["frame_orbital", "compute_cluster", "solar_array", "solar_array", "solar_array",
                         "battery_bank", "radiator", "radiator"],
             "compute3": ["frame_orbital", "compute_cluster", "solar_array", "solar_array", "solar_array",
                          "battery_bank", "radiator", "radiator", "radiator"],
             "power": ["frame_orbital", "solar_power_transmitter", "battery_bank", "radiator"]}[kind]
+    return _from_mods(kind, mods)
+
+
+def _from_mods(kind, mods):
     tot = lambda i, pick=lambda m: True: sum(MOD[m][i] for m in mods if pick(m))
     ind = lambda m: m in INDUSTRIAL
     mass = tot(5)
-    return dict(name="%s satellite (%s)" % (kind, " + ".join(sorted(set(mods)))), mass=mass, gen=tot(1),
+    label = " + ".join("%dx %s" % (mods.count(m), m) for m in sorted(set(mods)))
+    return dict(name="satellite (%s)" % label, mass=mass, gen=tot(1),
                 base_draw=tot(0, lambda m: not ind(m)), ind_draw=tot(0, ind),
                 base_heat=tot(2, lambda m: not ind(m)), ind_heat=tot(2, ind), reject=tot(3), battery=tot(4),
                 heat_cap=ROCKET_FIT["cap"] / 39.7 * mass,                      # GUESS: same kWh/K per tonne
@@ -68,13 +75,13 @@ ROCKET_FIT = dict(heat=5.93, reject=15.56, cap=9.62, unpowered_eff=0.21)
 
 class Orbit:
     def __init__(self, c, node="sso_polar", program=None, bind_at=0, seed=0, t0=278.3,
-                 leak_at=2, flight_events=True, collision_risk=100.0):
+                 leak_at=2, flight_events=True, collision_risk=100.0, leak_b_at=None):
         self.c, self.node, self.prog, self.bind_at = c, node, program, bind_at
         self.rng = random.Random(seed)
         self.T, self.batt, self.health = t0, c["battery"], 1.0
         self.loop = {"loop_a": 240.0, "loop_b": 240.0}
         self.sel = "loop_a"
-        self.leak_at, self.events_on, self.risk = leak_at, flight_events, collision_risk
+        self.leak_at, self.events_on, self.risk, self.leak_b_at = leak_at, flight_events, collision_risk, leak_b_at
         self.ratio, self.seu, self.ullage = 1.0, 0, 315.0 if c["cryo"] else 0.0
         self.duty, self.cryo_kw, self.heater_kw, self.evade = 1.0, 0.0, 0.0, False
         self.log, self.mem, self.revenue, self.dead = [], {}, 0.0, None
@@ -110,6 +117,8 @@ class Orbit:
         if self.events_on:
             if k >= self.leak_at:
                 self.loop["loop_a"] = max(0.0, self.loop["loop_a"] - 32.0)
+            if self.leak_b_at is not None and k >= self.leak_b_at:
+                self.loop["loop_b"] = max(0.0, self.loop["loop_b"] - 32.0)   # what-if: second loop leaks too
             if k % 3 == 0:
                 self.seu += 1
         # power over one 8.64 h tick
@@ -209,6 +218,8 @@ def main():
     ap.add_argument("--replay", action="store_true")
     ap.add_argument("--fit", action="store_true")
     ap.add_argument("--craft", choices=["rocket", "compute", "compute3", "power"])
+    ap.add_argument("--mods", help="custom satellite: comma-separated module kinds (see MOD)")
+    ap.add_argument("--leak-b-at", type=int, help="what-if: loop B also starts leaking at this tick")
     ap.add_argument("--program", help="step_site program file; omit for no caretaker")
     ap.add_argument("--bind-at", type=int, default=0, help="tick after arrival when the program is bound")
     ap.add_argument("--node", default="sso_polar")
@@ -219,6 +230,8 @@ def main():
     if a.fit:
         fit()
         return
+    if a.mods:
+        a.craft = "mods:" + a.mods
     if a.replay or not a.craft:
         replay()
         return
@@ -229,10 +242,11 @@ def main():
         step = _load(src.replace("def step_site(", "def step(", 1), a.program)
         prog = step
     c = craft(a.craft)
-    runs = [Orbit(c, a.node, prog, a.bind_at, seed=s, collision_risk=a.risk).run(a.ticks) for s in range(a.trials)]
+    runs = [Orbit(c, a.node, prog, a.bind_at, seed=s, collision_risk=a.risk, leak_b_at=a.leak_b_at).run(a.ticks) for s in range(a.trials)]
     alive = [r for r in runs if r.dead is None]
     one = runs[0]
     print("%s at %s, %s, %d ticks x %d trials" % (c["name"], a.node, "program " + os.path.basename(a.program) if prog else "NO program", a.ticks, a.trials))
+    print("  mass %.1f t, parts cost $%.0fk" % (c["mass"], c["cost"] / 1e3))
     print("  power: gen %.0f kW avg, full draw %.0f kW, battery %.0f kWh | heat %.0f kW vs radiator %.0f kW" % (
         c["gen"] * SUNLIT.get(a.node, 0.66), c["base_draw"] + c["ind_draw"], c["battery"], c["base_heat"] + c["ind_heat"], c["reject"]))
     print("  survived all %d ticks: %d/%d | lowest power ratio %.2f | bus %.0f-%.0f K | final health %.2f" % (
@@ -243,7 +257,7 @@ def main():
         print("  lost after %d-%d ticks (median %d)" % (dead[0], dead[-1], dead[len(dead) // 2]))
     if c["pflops"] or c["beam_mw"]:
         rev = sorted(r.revenue for r in runs)
-        print("  income over the run: $%.0fk median (cost of satellite $%.0fk)" % (rev[len(rev) // 2] / 1e3, c["cost"] / 1e3))
+        print("  income over the run: $%.0fk median = $%.0f per tick" % (rev[len(rev) // 2] / 1e3, rev[len(rev) // 2] / a.ticks))
 
 
 if __name__ == "__main__":
