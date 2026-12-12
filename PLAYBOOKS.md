@@ -4,6 +4,20 @@ Each folder contains a PLAYBOOK.md for teammates and an AGENTS.md for agents wor
 
 **Preparation boundary.** On December 9, lindell-durable confirmed in [#ask-organizers](https://discord.com/channels/1578549542167511050/1579464208561479782) that planning is allowed and prebuilt agent systems are prohibited. Microsoft encouraged advance Azure setup in [#announcements](https://discord.com/channels/1578549542167511050/1579463291640483871). Build the competition system during the event. Record prior materials and confirm any restrictions on reusable prompts at kickoff. No playbook authorizes live actions.
 
+## Kickoff handoff
+
+Before anyone opens a coding session, put names beside **lead**, **ground**, **mission**, **economy** and **presenter**. One person can cover two roles. The lead records the organizer’s start signal, the starting Git revision and which prior materials the organizers allow. Keep pre-event rehearsals labeled as practice. Start competition implementation during the confirmed build window.
+
+| When | Owner and next move | What unlocks the next decision |
+|---|---|---|
+| At kickoff | Lead checks the current rules, confirms the scoring cutoff and verifies the company assignment. Reuse a preissued identity if the organizers supplied one. | The lead can identify the correct company and the person authorized to approve spend. Until then, use synthetic inputs. |
+| First build, in parallel | Ground builds the evidence store against the current protocol. Mission runs the local first-orbit cases for the assigned site and configuration. Economy collects a same-tick baseline. | Ground demonstrates a restart and a reconnect on a local fixture. Mission hands over the configuration digest, seeds and failures. Economy records a hold-cash comparison. |
+| Before the first paid step | A second reviewer checks the proposed action, expected cost, current state and evidence needed to tell whether it worked. The lead approves the exact proposal. One operator handles execution. | A matching hosted qualification supports a launch proposal. A changed configuration sends the proposal back to mission. A queue acknowledgement leaves execution pending. |
+| After a result | Ground reconciles the receipt and playback with the observed vehicle state. Economy checks cost and remaining productive ticks. The strategy agent may recommend one next experiment. | If evidence is missing, pause dependent actions and preserve the original request for reconciliation. Expand only when the expected gain over holding cash survives the downside case. |
+| Before tools-down | Presenter runs the judging walkthrough against the evidence gathered during this build. Lead confirms the submission procedure and deadline. | Each claim has a source, an owner and a record of human intervention. Drop a claim if its evidence is missing. |
+
+**Coder and analyzer loop during the build.** Give the coder one failed case, its input and the expected observation. Give the analyzer the resulting revision and the same input. The analyzer reruns the operator’s entry point independently and records the observed result. Return a reproducible mismatch to the coder. Move on once the case passes and the earlier cases still pass. Start with duplicate delivery, a gap that backfill can close, an expired gap, an epoch change and a restart between packet receipt and persistence. Use the [stream rehearsal](playbooks/stream/PLAYBOOK.md) and the combined drill below as paper examples. The analyzer’s verdict authorizes the next review step only.
+
 ## Plan before kickoff
 
 The organizer named six weighted criteria. Exact weights remain unconfirmed. Use the [investment review](playbooks/economy/PLAYBOOK.md) for Net Economic Value and these four guides for the remaining criteria. Bring evidence from the actual build to judging.
