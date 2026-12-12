@@ -33,7 +33,8 @@ DB = os.path.join(ROOT, "data", "recorder.sqlite")
 STATE = os.path.join(ROOT, "data", "first_launch_state.json")
 LOG = os.path.join(ROOT, "data", "first_launch.log")
 
-ASSEMBLY = "asm_starter_lifter_1"
+ASSEMBLY = "asm_starter_lifter_1"   # --assembly overrides (second rocket)
+KEY_SUFFIX = "1"
 DEST = "sso_polar"
 AZIMUTH = -15.7
 PROGRAM_NAME = "bnl-ascent-v2"
@@ -41,10 +42,11 @@ PROGRAM_NAME = "bnl-ascent-v2"
 FUEL = {"lox": 414.1, "lch4": 90.2, "lh2": 15.7}
 
 # GO gates
-MAX_WIND = 20.0          # m/s; real test stand passed at 18.9, local sim at 25
-MAX_LIGHTNING = 0.15
-MAX_COLLISION = 60.0     # % at DEST, waived after COLLISION_WAIVE_AT
-COLLISION_WAIVE_AT = dt.time(13, 30)   # local time
+# Defaults; data/gates.json (written by the agent loop) may change them inside HARD bounds.
+GATES = {"allowed_clearance": ["clear", "caution"], "max_wind": 25.0, "max_lightning": 0.15}
+HARD = {"max_wind": 30.0, "max_lightning": 0.25}   # sim passes at 25 m/s, real stand at 18.9
+GATES_FILE = os.path.join(ROOT, "data", "gates.json")
+# Collision risk is logged, not gated: every reachable LEO node reads 100% (12:15), so it can't pick a window.
 SIM_SEEDS = 10           # local dispersion runs at the live wind before spending
 MIN_SIM_FUEL_T = 10.0    # S2 margin each sim run must keep
 MAX_FUEL_SPEND = 120000.0
@@ -185,6 +187,9 @@ def my_assembly(pulse):
 
 def prep(st):
     src = open(os.path.join(ROOT, "flight", "ascent.py")).read()
+    first = os.path.join(ROOT, "data", "first_launch_state.json")
+    if not st.get("program_id") and STATE != first and os.path.exists(first):
+        st["program_id"] = json.load(open(first)).get("program_id")   # reuse the uploaded gnc-*
     if not st.get("program_id"):
         s0 = max_seq()
         post_actions([{"kind": "upload_flight_software", "name": PROGRAM_NAME, "phase": "ascent",
@@ -195,7 +200,7 @@ def prep(st):
     if not st.get("bound"):
         s0 = max_seq()
         post_actions([{"kind": "bind_flight_software", "assembly_id": ASSEMBLY, "phase": "ascent",
-                       "program_id": st["program_id"]}], "bnl-first-%s-bind" % PROGRAM_NAME)
+                       "program_id": st["program_id"]}], "bnl-first-%s-bind-%s" % (PROGRAM_NAME, KEY_SUFFIX))
         wait_receipts(s0, [["bound"]])
         st["bound"] = True
         save_state(st)
@@ -217,8 +222,20 @@ def catalog():
     return _cat["data"]
 
 
+def gates():
+    g = dict(GATES)
+    if os.path.exists(GATES_FILE):
+        with open(GATES_FILE) as f:
+            g.update(json.load(f))
+    g["allowed_clearance"] = [c for c in g["allowed_clearance"] if c in ("clear", "caution")]  # never scrub
+    g["max_wind"] = min(float(g["max_wind"]), HARD["max_wind"])
+    g["max_lightning"] = min(float(g["max_lightning"]), HARD["max_lightning"])
+    return g
+
+
 def go_check(st):
     reasons = []
+    g = gates()
     p = latest_pulse()
     if p is None:
         return False, ["no telemetry in recorder"], {}
@@ -236,12 +253,12 @@ def go_check(st):
 
     if age > 15:
         reasons.append("recorder stale (%ds)" % age)
-    if wx.get("clearance") != "clear":
+    if wx.get("clearance") not in g["allowed_clearance"]:
         reasons.append("weather %s" % wx.get("clearance"))
-    if wx.get("wind_shear_ms", 99) > MAX_WIND:
-        reasons.append("wind %.1f > %.0f" % (wx.get("wind_shear_ms"), MAX_WIND))
-    if wx.get("lightning_risk", 1) > MAX_LIGHTNING:
-        reasons.append("lightning %.2f" % wx.get("lightning_risk"))
+    if wx.get("wind_shear_ms", 99) > g["max_wind"]:
+        reasons.append("wind %.1f > %.0f" % (wx.get("wind_shear_ms"), g["max_wind"]))
+    if wx.get("lightning_risk", 1) > g["max_lightning"]:
+        reasons.append("lightning %.2f > %.2f" % (wx.get("lightning_risk"), g["max_lightning"]))
     if not a or a.get("node_id") != "earth_saxavord" or a.get("in_transit"):
         reasons.append("rocket not on pad")
     if a.get("has_fault") or (a.get("health") or 0) < 0.99:
@@ -250,11 +267,6 @@ def go_check(st):
         reasons.append("something in transit")
     if any(s and any(w in str(s).lower() for w in ("flare", "cme", "solar", "storm")) for s in shocks):
         reasons.append("space weather %s" % shocks)
-    waived = dt.datetime.now().time() >= COLLISION_WAIVE_AT
-    if risk is None:
-        reasons.append("no collision data")
-    elif risk > MAX_COLLISION and not waived:
-        reasons.append("collision %.0f%% > %.0f%% (waived at %s)" % (risk, MAX_COLLISION, COLLISION_WAIVE_AT))
     if not st.get("bound"):
         reasons.append("program not bound (run prep)")
     return not reasons, reasons, info
@@ -283,7 +295,7 @@ def buy_fuel(st):
     acts = [{"kind": "spot_trade", "node_id": "earth_saxavord", "commodity": k, "delta_tonnes": t}
             for k, t in FUEL.items()]
     log("buying_fuel", estimate_usd=round(cost), actions=acts)
-    post_actions(acts, "bnl-first-launch-buy-fuel-1")
+    post_actions(acts, "bnl-first-launch-buy-fuel-" + KEY_SUFFIX)
     wait_receipts(s0, [[k] for k in FUEL])
     st["fuel_bought"] = True
     save_state(st)
@@ -293,18 +305,36 @@ def refuel(st):
     s0 = max_seq()
     act = {"kind": "refuel_assembly", "assembly_id": ASSEMBLY}
     act.update({k + "_tonnes": t for k, t in FUEL.items()})
-    post_actions([act], "bnl-first-launch-refuel-1")
+    post_actions([act], "bnl-first-launch-refuel-" + KEY_SUFFIX)
     wait_receipts(s0, [["asm_starter_lifter_1"]])
     st["refueled"] = True
     save_state(st)
 
 
 def launch(st):
-    s0 = max_seq()
-    act = {"kind": "launch_transit", "assembly_id": ASSEMBLY, "destination_node": DEST,
-           "launch_azimuth_deg": AZIMUTH}
-    post_actions([act], "bnl-first-launch-go-1")
-    r = wait_receipts(s0, [["asm_starter_lifter_1"]], timeout=60)[0]
+    """Launch; if the pad lacks a little propellant (boil-off top-up), buy a small margin and retry."""
+    for attempt in range(3):
+        s0 = max_seq()
+        act = {"kind": "launch_transit", "assembly_id": ASSEMBLY, "destination_node": DEST,
+               "launch_azimuth_deg": AZIMUTH}
+        post_actions([act], "bnl-first-launch-go-%s-%d" % (KEY_SUFFIX, attempt + 2))
+        try:
+            r = wait_receipts(s0, [["orbit"]], timeout=60)[0]  # success summary: "ORBIT ACHIEVED (flt-...)"
+            break
+        except SystemExit as e:
+            summ = ""
+            for _, _, d in packets_after(s0, ["action_receipt"]):
+                if d.get("ok") is False:
+                    summ = (d.get("summary") or "").lower()
+            # e.g. "insufficient lh2 at 'earth_saxavord': need 0.03t, have 0.00t"
+            com = next((c for c in FUEL if summ.startswith("insufficient %s at" % c)), None)
+            if e.code != 3 or com is None or attempt == 2:
+                raise
+            t0 = max_seq()
+            post_actions([{"kind": "spot_trade", "node_id": "earth_saxavord", "commodity": com,
+                           "delta_tonnes": 1.0}], "bnl-topup-%s-%s-%d" % (KEY_SUFFIX, com, attempt))
+            wait_receipts(t0, [[com]])
+            time.sleep(1)
     st["launched"] = True
     st["launch_receipt"] = r
     st["launch_seq"] = s0
@@ -371,10 +401,15 @@ def watch(st, dry):
 
 
 def main():
+    global ASSEMBLY, STATE, KEY_SUFFIX
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["prep", "watch", "status"])
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--assembly", default=ASSEMBLY)
     a = ap.parse_args()
+    if a.assembly != ASSEMBLY:
+        ASSEMBLY, KEY_SUFFIX = a.assembly, a.assembly
+        STATE = os.path.join(ROOT, "data", "launch_state_%s.json" % a.assembly)
     st = load_state()
     if a.cmd == "status":
         ok, reasons, info = go_check(st)

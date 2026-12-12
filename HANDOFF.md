@@ -70,6 +70,13 @@ Last updated: Dec 12, 2026, around 12:00 PT (match tick ~730).
 - **Collision risk at orbits climbs fast** as teams crash (sso_polar 52% -> 100%, debris 16 t -> 88 t
   in about an hour). The docs don't say what it does to a parked rocket.
 - **Fuel at SaxaVord:** lox $121/t, lch4 $284/t, lh2 $530/t; a full Starter Lifter load is about $92k.
+- **First orbit 12:17 (tick 1875): 165x180 km at sso_polar, then lost at tick 1925.** In orbit the stage
+  overheats, leaks coolant and takes debris passes. Powered + autonomous it dodges them ("attitude dodge,
+  0% damage"); unpowered it gets hit ("unautonomous/unpowered ... hit at 11 km/s") and shatters.
+  Our guardian v1 ran the cryocooler at 120 kW, emptied the battery and caused that brownout.
+  **Next launch: bind `flight/guardian.py` (v2, power-aware) before liftoff and never spend battery below ~40%.**
+- `launch_transit` needs a little extra propellant in pad storage (boil-off top-up, ~0.03 t lh2): buy ~1 t spare.
+  Success receipt reads "ORBIT ACHIEVED (flt-...)", not "launched".
 - Throttle must be **exactly 0.0 or 0.32–1.0**. No auto-cutoff: the orbit only counts when our
   code commands throttle 0 with periapsis ≥ 145 km and eccentricity < 0.22.
 - Test stand: **$2,000 per finished flight run** (even crashes); compile errors and bad inputs are
