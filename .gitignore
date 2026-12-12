@@ -161,3 +161,6 @@ coverage/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Ground segment local state (telemetry DB, approvals)
+var/
