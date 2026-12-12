@@ -6,6 +6,8 @@ A starter repository for teams participating in the [Systems of Intelligence hac
 
 Select **Use this template** on GitHub to create your team's repository, then invite your teammates as collaborators. GitHub repository access is separate from the Azure access configured below.
 
+For a hands-on synthetic rehearsal, run the [offline practice tools](practice/README.md).
+
 ## Table of contents
 
 Follow these procedures in order. The original Azure trial owner completes Procedures 1 and 2; team members then use their assigned Entra accounts for Procedures 3 and 4.
