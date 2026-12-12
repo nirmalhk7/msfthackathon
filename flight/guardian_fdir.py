@@ -2,8 +2,8 @@
 # step_site(telem, mem) runs onboard once per tick. Same job as flight/guardian.py, but built
 # the way flight software is usually structured:
 #   modes            NOMINAL -> DEGRADED -> SAFE, with a hold time before leaving SAFE
-#   power-positive   never command more load than generation; check last tick's result; shed in
-#                    priority order (repair, cryocooler, payload, heater)
+#   power-positive   never command more load than 90% of generation (payload, then heater, then
+#                    repair); two ticks of brownout in a row means SAFE
 #   persistence      a fault must last PERSIST ticks before the mode changes (no flip-flopping)
 #   hysteresis       heater and thermal throttle switch on and off at different temperatures
 #   thermal control  feed-forward from the radiator law (how much heat can be shed at the set
@@ -48,7 +48,9 @@ def flag(telem, key):
 def step_site(telem, mem):
     # ---- sensors, with range checks
     bus = num(telem, "bus_temp_k", 290.0, 50.0, 2000.0)
-    gen = num(telem, "solar_gen_kw", 0.0, 0.0, 1e6) + num(telem, "nuclear_gen_kw", 0.0, 0.0, 1e6)
+    solar = num(telem, "solar_gen_kw", -1.0, 0.0, 1e6)
+    gen_known = solar >= 0.0                    # no generation sensor: fall back to last tick's result
+    gen = max(0.0, solar) + num(telem, "nuclear_gen_kw", 0.0, 0.0, 1e6)
     base = num(telem, "base_draw_kw", 0.0, 0.0, 1e6)
     full = max(base, num(telem, "full_duty_draw_kw", base, 0.0, 1e6))
     ratio = num(telem, "last_power_ratio", 1.0, 0.0, 1.0)
@@ -71,7 +73,6 @@ def step_site(telem, mem):
     wear = 0.7 * mem.get("wear", 0.0) + 0.3 * max(0.0, mem.get("health", health) - health)
     loop = mem.get("loop", "loop_a")
     heating = mem.get("heating", False)
-    shed = mem.get("shed", 0)
     brown = mem.get("brown", 0)
     hot = mem.get("hot", 0)
     clean = mem.get("clean", 0)
@@ -97,17 +98,14 @@ def step_site(telem, mem):
     # ---- fault detection with persistence
     if ratio < 0.99:
         brown = brown + 1
-        shed = min(4, shed + 1)
     else:
         brown = 0
-        if n % 6 == 0 and shed > 0:
-            shed = shed - 1          # try to restore one load level every 6 clean ticks
     if bus >= T_RED:
         hot = hot + 1
     else:
         hot = 0
     red = both_bad or latched or brown >= PERSIST or hot >= PERSIST
-    yellow = storm or shed > 0 or bus > T_HOT or loop != "loop_a" or seu > 4.0
+    yellow = storm or brown > 0 or bus > T_HOT or loop != "loop_a" or seu > 4.0
 
     # ---- mode logic
     if red:
@@ -137,30 +135,25 @@ def step_site(telem, mem):
     elif bus > T_COLD_OFF:
         heating = False
 
-    # ---- power-positive budget, loads in priority order
-    budget = MARGIN * gen - base
+    # ---- power-positive budget: payload first, then heater, then repair
     payload = max(0.0, full - base)
-    if storm:
-        duty = min(duty, 0.5)
     if mode == "SAFE":
         duty = 0.0
-    if shed >= 3:
-        duty = 0.0
-    elif shed == 2:
-        duty = min(duty, 0.5)
-    if payload > 0.0 and duty > 0.0:
-        duty = min(duty, clamp(budget / payload, 0.0, 1.0))
-    spare = budget - payload * duty
+    if gen_known:
+        budget = MARGIN * gen - base
+        if payload > 0.0 and duty > 0.0:
+            duty = min(duty, clamp(budget / payload, 0.0, 1.0))
+        spare = budget - payload * duty
+    else:
+        spare = 5.0                 # small survival-heater allowance when generation is unknown
+        if brown > 0:
+            duty = min(duty, 0.5)
+            spare = 0.0
     heater = 0.0
     if heating:
-        heater = clamp((T_COLD_OFF - bus) * 3.0, 0.0, 40.0)
-        heater = min(heater, max(0.0, spare))
-        if shed >= 4:
-            heater = 0.0
+        heater = min(clamp((T_COLD_OFF - bus) * 3.0, 0.0, 40.0), max(0.0, spare))
     spare = spare - heater
-    repair = False
-    if mode == "NOMINAL" and shed == 0 and health < 0.98 and spare >= REPAIR_KW and batt > 50.0:
-        repair = True
+    repair = mode == "NOMINAL" and gen_known and health < 0.98 and spare >= REPAIR_KW and batt > 50.0
 
     # ---- remember
     mem["n"] = n
@@ -171,7 +164,6 @@ def step_site(telem, mem):
     mem["health"] = health
     mem["loop"] = loop
     mem["heating"] = heating
-    mem["shed"] = shed
     mem["brown"] = brown
     mem["hot"] = hot
     mem["clean"] = clean

@@ -56,10 +56,16 @@ class Fdir(unittest.TestCase):
         self.assertEqual(cmd["coolant_loop"], "dual")
         self.assertEqual(cmd["duty_cycle"], 0.0)
 
-    def test_storm_halves_output_and_scrubs(self):
-        cmd, _ = run([dict(BIG, flare_active=True)])
-        self.assertLessEqual(cmd["duty_cycle"], 0.5)
+    def test_storm_scrubs_and_pauses_repair_but_keeps_earning(self):
+        cmd, mem = run([dict(BIG, health=0.9, flare_active=True)] * 2)
         self.assertTrue(cmd["edac_scrub"])
+        self.assertFalse(cmd["auto_repair"])
+        self.assertEqual(cmd["duty_cycle"], 1.0)
+
+    def test_missing_generation_sensor_does_not_stop_production(self):
+        row = dict(BIG); row.pop("solar_gen_kw")
+        self.assertEqual(run([row] * 3)[0]["duty_cycle"], 1.0)
+        self.assertEqual(run([row, dict(row, last_power_ratio=0.7)])[0]["duty_cycle"], 0.5)
 
     def test_payload_fits_the_power_available(self):
         cmd, _ = run([dict(BIG, solar_gen_kw=100.0, full_duty_draw_kw=186.0)])
