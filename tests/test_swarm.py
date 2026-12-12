@@ -225,3 +225,13 @@ def test_trends_start_from_saved_history_and_keep_the_newest_point(bb, monkeypat
     assert points[-1] == (999_999, 123.0) and 100 < len(points) <= 161
     assert {t[0] for t in industries.TRENDS.values()} - {None} == set(industries.INDUSTRIES)
     assert "polyline" in console.chart(bb, "power_price")
+
+
+def test_live_charts_include_our_newest_telemetry(bb):
+    bb.store.reset_epoch(1)
+    for seq, (tick, cash) in enumerate([(5, 100.0), (6, 250.0)], 1):
+        bb.store.add_packets(1, [{"seq": seq, "tick": tick, "kind": "telemetry_pulse", "data": {"cash": cash}}])
+    bb.run("INSERT INTO sw_trends VALUES('cash', 5, 100.0)")
+    assert industries.trend(bb, "cash")[-1] == (6, 250.0)
+    data = json.loads(console.live(bb))
+    assert data["tick"] == 100 and "$250" in data["charts"]["cash"]

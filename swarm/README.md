@@ -34,7 +34,8 @@ On a laptop with Claude Code signed in, the agents use that sign-in. Anywhere el
 `docker compose up --build` runs all roles.
 
 The page charts our money and one or two trends per industry. `swarm/history.json` holds the past up to the last export,
-because a new deployment starts with an empty database; `feeds` adds a point every 30 seconds. Medicine, chip and refined
+because a new deployment starts with an empty database; `feeds` adds sector prices every 5 seconds and the rest every 30. The open page refreshes
+its charts every 5 seconds from `/live`. Medicine, chip and refined
 metal prices before the export are worked out from their sector price, which they follow in a fixed ratio.
 
 ## Rules enforced by code

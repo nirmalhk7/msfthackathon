@@ -41,7 +41,7 @@ details{font-size:14px}summary{cursor:pointer;min-height:28px}dl{display:grid;gr
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-top:1px solid var(--rule)}
 th{font-weight:500;color:var(--soft);border:0}.bad{color:var(--bad)}pre{font-size:13px;overflow-x:auto;background:var(--slab);padding:12px}
 .plan{border:2px solid var(--ink);padding:20px;margin-bottom:16px}.row{display:flex;flex-wrap:wrap;gap:10px}.note{background:var(--hi);color:#111;padding:12px max(5vw,16px,calc(50vw - 620px));font-weight:500}
-[hidden]{display:none!important}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(20px,3vw,44px)}
+[hidden]{display:none!important}.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px clamp(20px,3vw,44px)}
 figure{margin:4px 0 2px}figcaption{font-size:15px;color:var(--soft)}.now{display:block;font-size:16px}.now b{font-size:28px;line-height:1.15;font-weight:500;color:var(--ink);margin-right:6px}
 .plot{position:relative;height:112px;margin:8px 0 4px;border-bottom:1px solid var(--soft);touch-action:pan-y;cursor:crosshair}.plot svg{width:100%;height:100%;display:block}
 polyline{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}.plot i{position:absolute;top:0;bottom:0;width:2px;background:var(--hi);outline:1px solid #111}
@@ -49,20 +49,28 @@ polyline{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-
 .filters button{margin:0}.filters [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .bar{margin-top:14px}.bar>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:500}.track{position:relative;height:20px;background:var(--bg);margin-top:4px}
 .track i{position:absolute;inset:0 auto 0 0;background:var(--ink)}.track .y{background:var(--hi);outline:1px solid #111;outline-offset:-1px}
-@media(max-width:760px){.three,.two,.grid{grid-template-columns:minmax(0,1fr)}}"""
+@media(max-width:1000px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:760px){.four,.two,.grid{grid-template-columns:minmax(0,1fr)}}"""
 JS = """{const mark=document.body.dataset.mark,box=document.getElementById('note');
 const pick=()=>{const f=['pursue','watch','avoid'].includes(location.hash.slice(1))?location.hash.slice(1):'all';
 for(const b of document.querySelectorAll('[data-f]'))b.setAttribute('aria-pressed',b.dataset.f===f);
 for(const c of document.querySelectorAll('.ind'))c.hidden=f!=='all'&&c.dataset.stance!==f};
 for(const b of document.querySelectorAll('[data-f]'))b.onclick=()=>{history.replaceState(null,'','#'+b.dataset.f);pick()};pick();
-for(const f of document.querySelectorAll('figure[data-p]')){const p=JSON.parse(f.dataset.p),plot=f.querySelector('.plot'),
-dot=plot.querySelector('i'),read=f.querySelector('.read'),rest=read.textContent;
-plot.onpointermove=e=>{const r=plot.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
-let n=p[0];for(const q of p)if(Math.abs(q[1]-x)<Math.abs(n[1]-x))n=q;dot.style.left=n[1]*100+'%';dot.hidden=false;
-read.textContent='Tick '+n[0].toLocaleString('en-US')+': '+n[2]};plot.onpointerleave=()=>{dot.hidden=true;read.textContent=rest};dot.hidden=true}
-setInterval(async()=>{try{const now=await(await fetch('/version')).text();
-if(now!==mark&&!(box&&box.value)&&!document.querySelector('details[open]')&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
-sessionStorage.setItem('y',scrollY);location.replace('/?'+Date.now()+location.hash)}}catch(e){}},8000);
+const clear=f=>{f.querySelector('.plot i').hidden=true;if(f.dataset.rest)f.querySelector('.read').textContent=f.dataset.rest;delete f.dataset.rest};
+for(const i of document.querySelectorAll('.plot i'))i.hidden=true;
+document.addEventListener('pointermove',e=>{const plot=e.target.closest&&e.target.closest('.plot');
+for(const f of document.querySelectorAll('figure[data-rest]'))if(!plot||!f.contains(plot))clear(f);if(!plot)return;
+const f=plot.closest('figure'),p=JSON.parse(f.dataset.p),r=plot.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,read=f.querySelector('.read'),dot=plot.querySelector('i');
+let n=p[0];for(const q of p)if(Math.abs(q[1]-x)<Math.abs(n[1]-x))n=q;if(!f.dataset.rest)f.dataset.rest=read.textContent;
+dot.style.left=n[1]*100+'%';dot.hidden=false;read.textContent='Tick '+n[0].toLocaleString('en-US')+': '+n[2]});
+const fresh=document.getElementById('fresh');let good=0;
+const pull=async()=>{try{const r=await fetch('/live');if(!r.ok)throw 0;const d=await r.json();good=Date.now();
+if(d.version!==mark&&!(box&&box.value)&&!document.querySelector('details[open]')&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+sessionStorage.setItem('y',scrollY);location.replace('/?'+Date.now()+location.hash);return}
+for(const f of document.querySelectorAll('figure[data-name]')){const h=d.charts[f.dataset.name];if(!h||f.dataset.rest)continue;
+const t=document.createElement('template');t.innerHTML=h;const n=t.content.firstElementChild,i=n.querySelector('.plot i');if(i)i.hidden=true;f.replaceWith(n)}
+document.getElementById('bars').innerHTML=d.bars;document.getElementById('tick').textContent=d.tick.toLocaleString('en-US');
+fresh.textContent='Charts update every 5 seconds.'}catch(e){if(Date.now()-good>15000)fresh.textContent='Live data lost. Trying again.'}
+setTimeout(pull,5000)};pull();
 const y=sessionStorage.getItem('y');if(y){sessionStorage.removeItem('y');scrollTo(0,+y)}}"""
 
 
@@ -130,17 +138,17 @@ def chart(bb, name, small=False):
     pts = industries.trend(bb, name)
     show = lambda v: "$0" if unit and not v else (industries.usd(round(v, 2)) if unit else f"{v:,.0f}")  # noqa: E731
     if len(pts) < 2:
-        return f"<figure><figcaption>{esc(label)}</figcaption><p class='soft small'>Recording has just started.</p></figure>"
+        return f"<figure data-name={name}><figcaption>{esc(label)}</figcaption><p class='soft small'>Recording has just started.</p></figure>"
     (t0, first), (t1, last) = pts[0], pts[-1]
     lo, hi = min(v for _, v in pts), max(v for _, v in pts)
     if hi - lo < 1e-6 * abs(hi):
         hi = lo
     few = f", {len(pts)} readings so far" if len(pts) < 12 else ""
     xy = " ".join(f"{(t - t0) / (t1 - t0) * 100:.2f},{50 if hi == lo else 94 - (v - lo) / (hi - lo) * 88:.2f}" for t, v in pts)
-    change = ("no change" if abs(last - first) <= 1e-6 * abs(first) else f"{(last - first) / first:+.1%}" if first and abs(last / first) < 10
-              else f"up from {show(first)}")
+    change = ("no change" if abs(last - first) <= 1e-6 * abs(first) else f"{(last - first) / first:+.1%}" if first > 0 and 0 <= last / first < 10
+              else f"{'up' if last > first else 'down'} from {show(first)}")
     data = esc(json.dumps([[t, round((t - t0) / (t1 - t0), 4), show(v)] for t, v in pts]))
-    return (f"<figure data-p='{data}'><figcaption>{esc(label)}<span class=now><b>{show(last)}</b> {change}{few}</span></figcaption>"
+    return (f"<figure data-name={name} data-p='{data}'><figcaption>{esc(label)}<span class=now><b>{show(last)}</b> {change}{few}</span></figcaption>"
             f"<div class=plot><svg viewBox='0 0 100 100' preserveAspectRatio=none role=img aria-label='{esc(label)}: from {show(first)} "
             f"at tick {t0} to {show(last)} at tick {t1}'><polyline points='{xy}'/></svg><i></i></div>"
             f"<div class=axis><span>Tick {t0:,}</span><span class=read>Low {show(lo)}, high {show(hi)}</span><span>{t1:,}</span></div></figure>")
@@ -174,6 +182,13 @@ def market_bars(bb):
     return (f"<div class=two style='margin-top:44px'><div><h3>Supply as a share of demand</h3><p class='soft small'>Above 100% the market is "
             f"crowded.</p>{bars(fill)}</div><div><h3>Price per tonne on Earth</h3><p class='soft small'>Yellow is what is left after "
             f"inputs, before transport, power and plant.</p>{bars(margins)}</div></div>")
+
+
+def live(bb):
+    """What the open page refreshes every five seconds."""
+    pulse, macro = bb.store.latest("telemetry_pulse"), bb.snapshot("macro")
+    return json.dumps({"version": version(bb), "bars": market_bars(bb), "charts": {n: chart(bb, n) for n in industries.TRENDS},
+                       "tick": max(pulse["tick"] if pulse else 0, (macro or {}).get("tick") or 0)})
 
 
 def running_card(p, owner):
@@ -257,7 +272,7 @@ def page(bb, owner=False, notice="", nonce=""):
         f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
         f"<title>BnL Strategist</title><link rel=stylesheet href='{FONT}'><style>{CSS}</style></head><body data-mark='{version(bb)}'>"
         + (f"<div class=note role=status>{esc(notice)}</div>" if notice else "")
-        + f"<div class=band><header><h1>BnL Strategist</h1><p class=soft>{'Game tick ' + str(tick) + '. ' if tick else ''}Live actions are "
+        + f"<div class=band><header><h1>BnL Strategist</h1><p class=soft>Game tick <span id=tick>{tick or '–'}</span>. <span id=fresh>Connecting to live data.</span><br>Live actions are "
           f"<b>{state}</b>. Claude cost in 24 hours: ${bb.claude_cost_24h():.2f}.</p></header></div>"
         + "<section class='band slab'><div class=two><div>"
         + (f"<h2>{esc(first['title_en'])}</h2><p class=lead>{esc(first['body_en'])}</p><p class='soft small' style='margin-top:12px'>"
@@ -271,8 +286,8 @@ def page(bb, owner=False, notice="", nonce=""):
            + ("You turned on automatic approval, so the Executor then runs it by itself, up to "
               f"${settings.TOTAL_CAP_USD:,.0f} in total.</p>" if auto else "Nothing is sent to the game without your approval.</p>"))
         + switch + "</section>"
-        + "<section class='band slab'><h2>Our money and the market</h2><div class=three>"
-        + "".join(chart(bb, n) for n, t in industries.TRENDS.items() if t[0] is None) + f"</div>{market_bars(bb)}</section>"
+        + "<section class='band slab'><h2>Our money and the market</h2><div class=four>"
+        + "".join(chart(bb, n) for n, t in industries.TRENDS.items() if t[0] is None) + f"</div><div id=bars>{market_bars(bb)}</div></section>"
         + f"<section class=band><h2>Ten industries</h2>{filters}<div class=grid>{cards}</div></section>"
         + "<section class='band slab'><h2>Satellite designs tested</h2>" + (
             "<div class=scroll><table><tr><th>Design<th>Orbit<th>Parts<th>Cost<th>Result<th>Profit today</tr>" + tests + "</table></div>"
@@ -311,8 +326,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._page()
         if self.path == "/healthz":
             return self._send("ok", kind="text/plain")
-        if self.path == "/version":
-            return self._send(version(Blackboard()), kind="text/plain")
+        if self.path == "/live":
+            return self._send(live(Blackboard()), kind="application/json")
         self._send("not found", 404, kind="text/plain")
 
     def do_POST(self):

@@ -119,6 +119,7 @@ TRENDS = {
     "power_income": (None, "Power income so far", "$"),
     "cash": (None, "Cash", "$"),
     "debt": (None, "Debt", "$"),
+    "net_value": (None, "Net economic value", "$"),
     "power_price": ("satellites", "Power price per MWh", "$"),
     "compute_price": ("satellites", "Computing price per PFLOP-tick", "$"),
     "service_income": ("telecom", "Our service income so far", "$"),
@@ -144,6 +145,7 @@ def trend_values(bb):
     pad = ten["ground_rental"]["Cheapest pad"]
     out = {
         "power_income": ours.get("beamed_power_revenue_usd"), "cash": ours.get("cash"), "debt": ours.get("credit_debt"),
+        "net_value": next((s.get("net_economic_value") for s in board if s["name"] == "BnL Corp."), None),
         "power_price": macro["beamed_energy"]["clearing_price_usd"],
         "compute_price": macro["orbital_compute"]["clearing_price_usd"],
         "service_income": next((s.get("utility_revenue") for s in board if s["name"] == "BnL Corp."), None),
@@ -167,7 +169,13 @@ def record_trends(bb):
                           [(k, tick, v) for k, v in trend_values(bb).items()])
 
 
+LIVE = {"power_income": "beamed_power_revenue_usd", "cash": "cash", "debt": "credit_debt"}
+
+
 def trend(bb, name, limit=160):
     rows = [(r["tick"], r["value"]) for r in bb.rows("SELECT tick,value FROM sw_trends WHERE name=? ORDER BY tick", name)]
+    pulse = bb.store.latest("telemetry_pulse") if name in LIVE else None
+    if pulse and pulse["data"].get(LIVE[name]) is not None and (not rows or pulse["tick"] > rows[-1][0]):
+        rows.append((pulse["tick"], pulse["data"][LIVE[name]]))        # our own figures arrive every tick
     step = len(rows) // limit + 1
     return rows[::-1][::step][::-1]          # thin from the newest point, so the last value is always shown

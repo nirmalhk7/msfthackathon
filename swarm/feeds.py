@@ -32,16 +32,18 @@ def trim(name, data):
     return data
 
 
-def refresh(bb, fetch=fetch):
+def refresh(bb, fetch=fetch, only=None):
     tick, got = None, {}
     for name, path in PUBLIC.items():
+        if only and name not in only:
+            continue
         try:
             got[name] = trim(name, fetch(path))
             tick = got[name].get("tick") or tick
         except Exception as err:
             log.warning("%s unavailable: %s", name, type(err).__name__)
     for name, data in got.items():
-        bb.add_snapshot(name, tick, data)
+        bb.add_snapshot(name, tick, data, keep=240 if name == "macro" else 40)
     try:
         industries.record_trends(bb)
     except (TypeError, KeyError) as err:        # a feed is missing this time; the next pass records again
@@ -49,7 +51,12 @@ def refresh(bb, fetch=fetch):
     return sorted(got)
 
 
-def loop(bb, every=30):
+def loop(bb, every=5, all_every=30):
+    """Sector prices every 5 s because they move each tick; the larger, slower feeds every 30 s."""
+    last_full = 0.0
     while True:
-        refresh(bb)
+        full = time.time() - last_full >= all_every
+        if full:
+            last_full = time.time()
+        refresh(bb, only=None if full else ("macro",))
         time.sleep(every)
