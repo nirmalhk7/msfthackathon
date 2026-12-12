@@ -68,6 +68,7 @@ if(d.version!==mark&&!(box&&box.value)&&!document.querySelector('details[open]')
 sessionStorage.setItem('y',scrollY);location.replace('/?'+Date.now()+location.hash);return}
 for(const f of document.querySelectorAll('figure[data-name]')){const h=d.charts[f.dataset.name];if(!h||f.dataset.rest)continue;
 const t=document.createElement('template');t.innerHTML=h;const n=t.content.firstElementChild,i=n.querySelector('.plot i');if(i)i.hidden=true;f.replaceWith(n)}
+for(const l of document.querySelectorAll('dl[data-k]'))if(d.figures[l.dataset.k])l.innerHTML=d.figures[l.dataset.k];
 document.getElementById('bars').innerHTML=d.bars;document.getElementById('tick').textContent=d.tick.toLocaleString('en-US');
 fresh.textContent='Charts update every 5 seconds.'}catch(e){if(Date.now()-good>15000)fresh.textContent='Live data lost. Trying again.'}
 setTimeout(pull,5000)};pull();
@@ -184,10 +185,18 @@ def market_bars(bb):
             f"inputs, before transport, power and plant.</p>{bars(margins)}</div></div>")
 
 
+def facts(figures):
+    return "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in figures.items())
+
+
 def live(bb):
     """What the open page refreshes every five seconds."""
     pulse, macro = bb.store.latest("telemetry_pulse"), bb.snapshot("macro")
-    return json.dumps({"version": version(bb), "bars": market_bars(bb), "charts": {n: chart(bb, n) for n in industries.TRENDS},
+    try:
+        figures = {k: facts(m) for k, m in industries.metrics(bb)["industries"].items()}
+    except (TypeError, KeyError):       # a feed is missing; the page keeps what it has
+        figures = {}
+    return json.dumps({"version": version(bb), "figures": figures, "bars": market_bars(bb), "charts": {n: chart(bb, n) for n in industries.TRENDS},
                        "tick": max(pulse["tick"] if pulse else 0, (macro or {}).get("tick") or 0)})
 
 
@@ -213,7 +222,6 @@ def industry_cards(bb):
         name, what = industries.INDUSTRIES[key]
         b, f, m = briefs.get(key), seen.get(key), data["industries"].get(key, {})
         label, figure = next(iter(m.items()), ("No data yet", "–"))
-        facts = "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in m.items())
         out.append(
             f"<article class=ind data-stance={esc(b['stance']) if b else 'none'}><div class=top><div><h3>{esc(name)}</h3><span class='soft small'>{esc(what)}</span></div>"
             + (f"<span class='tag {esc(b['stance'])}'>{esc(b['stance'].title())}</span>" if b else "<span class=tag>Waiting</span>")
@@ -221,7 +229,7 @@ def industry_cards(bb):
                           or f"<div><div class=fig>{esc(figure)}</div><span class='soft small'>{esc(label)}</span></div>")
             + (f"<p>{esc(b['view'])}</p><p><b>Next:</b> {esc(b['next_step'])}</p>" if b else "")
             + f"<details><summary>Scout's report and figures</summary>"
-            + (f"<p>{esc(f['summary'])}</p><p class=soft>{esc(f['evidence'])}</p>" if f else "") + f"<dl>{facts}</dl></details></article>")
+            + (f"<p>{esc(f['summary'])}</p><p class=soft>{esc(f['evidence'])}</p>" if f else "") + f"<dl data-k={key}>{facts(m)}</dl></details></article>")
     return "".join(out), data.get("tick")
 
 
