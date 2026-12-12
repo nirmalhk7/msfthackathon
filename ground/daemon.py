@@ -51,6 +51,22 @@ class Daemon:
             raise Halt("this exact plan has no approval")
         return min(grant["max_spend_usd"], self.mission["max_spend_usd"])
 
+    def resolve(self, value):
+        """Fill "$ref:<step>:<n>" with the id from that step's n-th receipt; ids do not exist before then."""
+        if isinstance(value, dict):
+            return {k: self.resolve(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.resolve(v) for v in value]
+        if not (isinstance(value, str) and value.startswith("$ref:")):
+            return value
+        _, name, index = value.split(":")
+        row = self.store.db.execute("SELECT receipts FROM actions WHERE key=? AND status='done'",
+                                    (f"{self.key}:{name}",)).fetchone()
+        created = json.loads(row["receipts"])[int(index)]["data"].get("created_id") if row else None
+        if not created:
+            raise Halt(f"{value} has no id in the receipts")
+        return created
+
     def ready(self, step, pulse):
         """None when every precondition holds, otherwise the reason to wait."""
         data = pulse["data"]
@@ -148,6 +164,8 @@ class Daemon:
             else:
                 raise Halt(f"{step['name']} is {row['status']}; resolve it by hand")
             return f"{step['name']}: {row['status']}"
+        if self.state["step"] or self.live:
+            step = self.resolve(step)
         reason = self.ready(step, pulse)
         if reason:
             return f"{step['name']}: {reason}"

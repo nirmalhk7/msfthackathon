@@ -1,0 +1,39 @@
+# The whole swarm on one machine. Secrets come from your shell or a git-ignored .env file, never from this file.
+# Only the recorder and the executor receive the team token; only the four agents receive the Claude key.
+x-base: &base
+  build: .
+  image: bnl-swarm
+  restart: unless-stopped
+  volumes: [board:/data]
+x-agent: &agent
+  <<: *base
+  environment:
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY}
+    SWARM_DAILY_BUDGET_USD: ${SWARM_DAILY_BUDGET_USD:-20}
+    SWARM_SCOUT_EVERY_S: ${SWARM_SCOUT_EVERY_S:-600}
+services:
+  recorder:
+    <<: *base
+    command: [ground.ingest]
+    environment: {SPACERACE_API_TOKEN: "${SPACERACE_API_TOKEN:?set SPACERACE_API_TOKEN}"}
+  feeds: {<<: *base, command: [swarm, feeds]}
+  scout: {<<: *agent, command: [swarm, scout]}
+  strategist: {<<: *agent, command: [swarm, strategist]}
+  designer: {<<: *agent, command: [swarm, designer]}
+  tester: {<<: *agent, command: [swarm, tester]}
+  console:
+    <<: *base
+    command: [swarm, console]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      SWARM_OWNER_KEY: ${SWARM_OWNER_KEY:?set SWARM_OWNER_KEY}
+      SWARM_LIVE: ${SWARM_LIVE:-0}
+  executor:
+    <<: *base
+    command: [swarm, executor]
+    environment:
+      SPACERACE_API_TOKEN: ${SPACERACE_API_TOKEN:?set SPACERACE_API_TOKEN}
+      SWARM_LIVE: ${SWARM_LIVE:-0}
+      SWARM_MAX_PLAN_USD: ${SWARM_MAX_PLAN_USD:-500000}
+      SWARM_TOTAL_CAP_USD: ${SWARM_TOTAL_CAP_USD:-500000}
+volumes: {board: {}}
