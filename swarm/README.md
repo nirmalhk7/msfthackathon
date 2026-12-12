@@ -33,6 +33,10 @@ SWARM_OWNER_KEY=choose-one .venv/bin/python -m swarm console   # http://127.0.0.
 On a laptop with Claude Code signed in, the agents use that sign-in. Anywhere else set `ANTHROPIC_API_KEY`.
 `docker compose up --build` runs all roles.
 
+The page charts our money and one or two trends per industry. `swarm/history.json` holds the past up to the last export,
+because a new deployment starts with an empty database; `feeds` adds a point every 30 seconds. Medicine, chip and refined
+metal prices before the export are worked out from their sector price, which they follow in a fixed ratio.
+
 ## Rules enforced by code
 
 - A plan runs only with an approval made with the owner key, for that exact action list (digest), within 30 minutes.

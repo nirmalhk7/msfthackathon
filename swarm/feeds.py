@@ -6,6 +6,8 @@ import urllib.request
 
 from ground.config import BASE_URL
 
+from . import industries
+
 log = logging.getLogger("feeds")
 PUBLIC = {"catalog": "/v1/catalog", "macro": "/v1/market/macro", "leaderboard": "/v1/leaderboard",
           "listings": "/v1/p2p/listings", "health": "/v1/health"}
@@ -40,6 +42,10 @@ def refresh(bb, fetch=fetch):
             log.warning("%s unavailable: %s", name, type(err).__name__)
     for name, data in got.items():
         bb.add_snapshot(name, tick, data)
+    try:
+        industries.record_trends(bb)
+    except (TypeError, KeyError) as err:        # a feed is missing this time; the next pass records again
+        log.warning("trends not recorded: %r", err)
     return sorted(got)
 
 

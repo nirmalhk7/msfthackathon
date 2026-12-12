@@ -3,8 +3,12 @@
 Margins are sale price on Earth minus inputs at Earth prices. They leave out transport, power and plant, so they rank
 industries; they do not prove a profit.
 """
+import json
+import pathlib
+
 from . import engineering
 
+HISTORY = pathlib.Path(__file__).with_name("history.json")
 US = "co-36910"
 INDUSTRIES = {
     "rockets": ("Rockets", "Launch vehicles and reusable boosters"),
@@ -21,7 +25,7 @@ INDUSTRIES = {
 
 
 def usd(v):
-    return f"-${-v:,.0f}" if v < 0 else f"${v:,.0f}" if v >= 10 else f"${v:,.2f}"
+    return f"-${-v:,.0f}" if v < 0 else f"${v + 1e-6:,.0f}" if v >= 10 else f"${v:,.2f}"
 
 
 def share(v):
@@ -108,3 +112,62 @@ def metrics(bb):
                        "Known asteroids": str(sum(a.startswith(("nea_", "belt_", "trojan_")) for a in cat["asteroids"]))},
     }
     return {"tick": snap["tick"], "industries": out}
+
+
+# One trend per chart: {name: (industry or None for our own money, label, unit)}
+TRENDS = {
+    "power_income": (None, "Power income so far", "$"),
+    "cash": (None, "Cash", "$"),
+    "debt": (None, "Debt", "$"),
+    "power_price": ("satellites", "Power price per MWh", "$"),
+    "compute_price": ("satellites", "Computing price per PFLOP-tick", "$"),
+    "service_income": ("telecom", "Our service income so far", "$"),
+    "in_orbit": ("rockets", "Companies that reached orbit", ""),
+    "lox_orbit": ("gas", "LOX price in low orbit, per t", "$"),
+    "pharma_price": ("pharma", "Zero-gravity medicine price, per t", "$"),
+    "pad_price": ("ground_rental", "Cheapest launch pad, per launch", "$"),
+    "freight_offers": ("logistics", "Freight offers on the market", ""),
+    "chip_price": ("semiconductor", "Zero-gravity chip price, per t", "$"),
+    "refined_price": ("refinery", "Refined rare metal price, per t", "$"),
+    "platinum_price": ("rare_earth", "Platinum metals price, per t", "$"),
+}
+
+
+def trend_values(bb):
+    """The current value of every trend we can read right now."""
+    cat, macro = bb.snapshot("catalog")["data"], bb.snapshot("macro")["data"]["sectors"]
+    earth, ten = cat["spot_prices_earth"], metrics(bb)["industries"]
+    board = [r["score"] for r in bb.snapshot("leaderboard")["data"]["leaderboard"]]
+    pulse = bb.store.latest("telemetry_pulse")
+    ours = pulse["data"] if pulse else {}
+    number = lambda s: float("".join(c for c in s.split(" ")[0] if c.isdigit() or c == ".") or "nan")  # noqa: E731
+    pad = ten["ground_rental"]["Cheapest pad"]
+    out = {
+        "power_income": ours.get("beamed_power_revenue_usd"), "cash": ours.get("cash"), "debt": ours.get("credit_debt"),
+        "power_price": macro["beamed_energy"]["clearing_price_usd"],
+        "compute_price": macro["orbital_compute"]["clearing_price_usd"],
+        "service_income": next((s.get("utility_revenue") for s in board if s["name"] == "BnL Corp."), None),
+        "in_orbit": sum(bool(s.get("earth_orbit_achieved")) for s in board),
+        "lox_orbit": cat["spot_prices_by_hub"]["leo_return"]["lox"], "pharma_price": earth["zero_g_biopharma"],
+        "pad_price": number(pad) if pad[0] == "$" else None, "freight_offers": number(ten["logistics"]["Freight offers"]),
+        "chip_price": earth["zero_g_semiconductors"], "refined_price": earth["refined_rare"], "platinum_price": earth["pgms"],
+    }
+    return {k: float(v) for k, v in out.items() if v is not None}
+
+
+def record_trends(bb):
+    """Add one point per trend. The first call loads the history saved with the code, so a new deployment has a past."""
+    if not bb.one("SELECT 1 FROM sw_trends LIMIT 1") and HISTORY.exists():
+        with bb.db:
+            bb.db.executemany("INSERT OR IGNORE INTO sw_trends VALUES(?,?,?)",
+                              [(k, t, v) for k, pts in json.loads(HISTORY.read_text()).items() for t, v in pts])
+    tick = bb.snapshot("macro")["tick"]
+    with bb.db:
+        bb.db.executemany("INSERT OR REPLACE INTO sw_trends VALUES(?,?,?)",
+                          [(k, tick, v) for k, v in trend_values(bb).items()])
+
+
+def trend(bb, name, limit=160):
+    rows = [(r["tick"], r["value"]) for r in bb.rows("SELECT tick,value FROM sw_trends WHERE name=? ORDER BY tick", name)]
+    step = len(rows) // limit + 1
+    return rows[::-1][::step][::-1]          # thin from the newest point, so the last value is always shown

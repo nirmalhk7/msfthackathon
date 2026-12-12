@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS sw_findings(id INTEGER PRIMARY KEY, topic TEXT, summa
   importance INTEGER, tick INTEGER, at REAL, used INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sw_briefs(id INTEGER PRIMARY KEY, industry TEXT, stance TEXT, view TEXT, next_step TEXT,
   tick INTEGER, at REAL);
+CREATE TABLE IF NOT EXISTS sw_trends(name TEXT, tick INTEGER, value REAL, PRIMARY KEY(name, tick));
 CREATE TABLE IF NOT EXISTS sw_goals(id INTEGER PRIMARY KEY, objective TEXT, node TEXT, budget_usd REAL,
   horizon_ticks INTEGER, reason TEXT, status TEXT, round INTEGER DEFAULT 1, at REAL);
 CREATE TABLE IF NOT EXISTS sw_designs(id INTEGER PRIMARY KEY, goal_id INTEGER, round INTEGER, name TEXT, node TEXT,

@@ -214,3 +214,14 @@ def test_owner_can_reject_and_stop(bb, monkeypatch):
     bb.run("UPDATE sw_plans SET status='executing'")
     console.record(bb, {"act": "stop", "plan": str(plan["id"])})
     assert executor.step(bb, lambda: pytest.fail("client created")) is False
+
+
+def test_trends_start_from_saved_history_and_keep_the_newest_point(bb, monkeypatch):
+    monkeypatch.setattr(industries, "trend_values", lambda _: {"power_price": 123.0})
+    bb.add_snapshot("macro", 999_999, {"sectors": {}})
+    industries.record_trends(bb)
+    industries.record_trends(bb)
+    points = industries.trend(bb, "power_price")
+    assert points[-1] == (999_999, 123.0) and 100 < len(points) <= 161
+    assert {t[0] for t in industries.TRENDS.values()} - {None} == set(industries.INDUSTRIES)
+    assert "polyline" in console.chart(bb, "power_price")
