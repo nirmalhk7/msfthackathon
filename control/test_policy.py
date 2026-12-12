@@ -12,13 +12,15 @@ def blocked(fn, *a):
 
 ok_launch = {"kind": "launch_transit", "assembly_id": "a", "destination_node": "sso_polar", "launch_azimuth_deg": -15.7}
 assert P.check_actions([ok_launch])
+assert P.check_actions([{"kind": "launch_transit", "assembly_id": "a", "destination_node": "geo_ring", "tof_hours": 5.29}])  # orbital: no azimuth
+print(blocked(P.check_actions, [{"kind": "launch_transit", "assembly_id": "a", "destination_node": "leo_equatorial"}]))  # Earth launch, no azimuth
 print(blocked(P.check_actions, [dict(ok_launch, typo_field=1)]))
 print(blocked(P.check_actions, [dict(ok_launch, launch_azimuth_deg=120.0)]))
 print(blocked(P.check_actions, [dict(ok_launch, weather_override=True)]))
 print(blocked(P.check_actions, [{"kind": "build_assembly", "blueprint_id": "bp", "node_id": "earth_saxavord"}]))
 print(blocked(P.check_actions, [{"kind": "no_such_action"}]))
-print(blocked(P.check_spend, 500000.0, "build", 3.9e6))
-print(blocked(P.check_spend, 100000.0, "fuel", 3.05e6))
+print(blocked(P.check_spend, 600000.0, "build", 3.9e6))   # cap 520k: heavy GEO rocket $494k insured
+print(blocked(P.check_spend, 700000.0, "fuel", 3.05e6))   # cap 650k (heavy GEO fuel ~$420k)
 print(blocked(P.check_flight_program, open(os.path.join(P.ROOT, "flight", "ascent.py")).read().replace(
     'telem.get("body_mu_m3_s2", None) == None', 'False'), 9.8))
 

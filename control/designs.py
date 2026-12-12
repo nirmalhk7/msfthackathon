@@ -15,6 +15,13 @@ DESIGNS = {
     "single": {"bp": "bp-38959", "name": "bnl-powersat-1tx", "frame": "frame_orbital",
                "modules": ["solar_power_transmitter", "battery_bank", "radiator"],
                "mass_t": 9.8, "parts_usd": 127000.0, "note": "flown in m1"},
+    "geo": {"bp": "bp-43979", "name": "bnl-powersat-geo-1tx", "frame": "frame_orbital",
+            "modules": ["solar_power_transmitter", "thruster", "radiator"],
+            "mass_t": 9.2, "parts_usd": 132000.0,
+            "note": "self-propelled GEO bus: thruster Isp 450 (frame 18 t + thruster 14 t tanks); "
+                    "leo_equatorial -> geo_ring ~4.0 km/s = ~13.8 t hydrolox carried as launch cargo. "
+                    "Same 1-transmitter BOM as 'single' (Earth-buildable); needs Alcantara + transfer; never flown",
+            "earth_buildable": True, "autopilot": False},
     "twin": {"bp": None, "name": "bnl-powersat-2tx-rad", "frame": "frame_orbital",
              "modules": ["solar_power_transmitter", "solar_power_transmitter", "radiator"],
              "mass_t": 11.6, "parts_usd": 179000.0,

@@ -129,7 +129,8 @@ def check_actions(actions, cash=None):
         if k == "launch_transit":
             lo, hi = p["azimuth_corridor"]
             az = a.get("launch_azimuth_deg")
-            if az is None or not lo <= az <= hi:
+            orbital = az is None and a.get("tof_hours") is not None   # orbit-to-orbit: tof, no azimuth
+            if not orbital and (az is None or not lo <= az <= hi):
                 raise PolicyBlock("launch azimuth %r outside corridor %s" % (az, p["azimuth_corridor"]))
             if a.get("weather_override"):
                 raise PolicyBlock("weather_override is never allowed")
