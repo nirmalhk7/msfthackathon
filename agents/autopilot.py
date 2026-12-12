@@ -33,13 +33,27 @@ import conditions   # noqa: E402
 import designs      # noqa: E402
 import policy       # noqa: E402
 import strategist as S   # noqa: E402
+sys.argv, _argv = sys.argv[:1], sys.argv     # first_launch must not parse our flags on import
+import first_launch as F   # noqa: E402
+sys.argv = _argv
+
+# Venture Credit (catalog economy.company): 2% origination + 0.015%/tick, deducted from NEV.
+CREDIT_FEE, CREDIT_RATE = 0.02, 0.00015
+
+
+def cfg():
+    """data/policy.json "autopilot": speed, mission count and credit cap (read live each loop)."""
+    d = {"every_s": 3.0, "streak": 2, "max_missions": 3, "max_credit_usd": 1000000.0, "repay_buffer_usd": 100000.0}
+    d.update(policy.policy().get("autopilot", {}))
+    return d
 
 LOG = os.path.join(ROOT, "data", "autopilot.log")
 STATE = os.path.join(ROOT, "data", "autopilot_state.json")
 PY = os.path.join(ROOT, ".venv", "bin", "python")
 ROCKET_USD, FUEL_USD = 199089 * 1.08, 95000.0
 # Flyable from our pad with today's launch code (strategist ROUTES with cmd=True).
-CANDIDATES = [(d, dest) for d in ("twin", "single") for dest, r in S.ROUTES.items() if r["cmd"]]
+CANDIDATES = [(d, dest) for d in ("twin", "single") if designs.DESIGNS[d].get("earth_buildable", True)
+              for dest, r in S.ROUTES.items() if r["cmd"]]
 
 
 def now():
@@ -68,20 +82,30 @@ def mission_usd(design):
     return designs.build_usd(design) + ROCKET_USD + FUEL_USD
 
 
-def evaluate(only=None):
-    """Score every candidate (or just `only`) on fresh conditions; best-first with the gate result."""
+def evaluate(only=None, credit_drawn=0.0):
+    """Score every candidate (or just `only`) on fresh conditions; best-first with the gate result.
+    A cash shortfall under the floor can be borrowed, if the plan still pays after fee + interest."""
     floor = policy.policy()["min_cash_after_usd"]
+    room = max(0.0, cfg()["max_credit_usd"] - credit_drawn)
     out = []
     for key, dest in ([only] if only else CANDIDATES):
         d = designs.DESIGNS[key]
         cost = mission_usd(d)
         snap = conditions.snapshot(dest, d, cost)
         why = policy.check_drift(snap, snap)          # same snapshot twice = absolute rules only
-        if snap["cash"] - cost < floor:
-            why.append("cash $%.0f - mission $%.0fk < floor $%.0f" % (snap["cash"], cost / 1e3, floor))
+        borrow, ev_net = 0.0, snap["ev"]
+        short = floor - (snap["cash"] - cost)
+        if short > 0:
+            borrow = round(short + 20000.0, -3)        # small cushion for fees between ticks
+            interest = borrow * (CREDIT_FEE + CREDIT_RATE * (snap.get("ticks_left") or 0))
+            ev_net = (snap["ev"] or 0) - interest
+            if borrow > room:
+                why.append("needs $%.0fk credit, only $%.0fk room" % (borrow / 1e3, room / 1e3))
+            elif ev_net <= 0:
+                why.append("financed EV $%.0fk <= 0 after $%.0fk interest" % (ev_net / 1e3, interest / 1e3))
         out.append({"design": key, "dest": dest, "az": S.ROUTES[dest]["az"], "cost": round(cost),
-                    "go": not why, "why": why, **snap})
-    out.sort(key=lambda c: (not c["go"], -(c["ev"] or -1e12)))
+                    "borrow": borrow, "ev_net": round(ev_net or 0), "go": not why, "why": why, **snap})
+    out.sort(key=lambda c: (not c["go"], -(c["ev_net"] or -1e12)))
     return out
 
 
@@ -123,22 +147,35 @@ def start_mission(m, approve, dry):
     return subprocess.Popen(args, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
 
 
+def credit(kind, amount, st):
+    """draw_credit / repay_credit through the policy layer, confirmed by its receipt."""
+    s0 = F.max_seq()
+    F.post_actions([{"kind": kind, "amount": float(amount)}], "bnl-auto-%s-%d-%d" % (kind, int(amount), s0))
+    r = F.first_receipt(s0, ["credit", "repa", "draw"], timeout=40)
+    ok = bool(r.get("ok"))
+    log(kind, amount=amount, ok=ok, receipt=r.get("summary"))
+    if ok:
+        st["credit_drawn"] = st.get("credit_drawn", 0.0) + (amount if kind == "draw_credit" else -amount)
+        save(st)
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry", action="store_true", help="evaluate and log only")
-    ap.add_argument("--every", type=float, default=10.0)
-    ap.add_argument("--streak", type=int, default=3, help="consecutive GO checks before launching")
-    ap.add_argument("--max-missions", type=int, default=1)
+    ap.add_argument("--every", type=float, help="seconds between checks (default: policy autopilot.every_s)")
     a = ap.parse_args()
     st = load()
     proc = None
-    log("autopilot_start", dry=a.dry, candidates=CANDIDATES, limits=policy.policy().get("drift"),
+    log("autopilot_start", dry=a.dry, candidates=CANDIDATES, limits=policy.policy().get("drift"), autopilot=cfg(),
         floor=policy.policy()["min_cash_after_usd"], scoring_tick=S.scoring_tick())
     while True:
+        c = cfg()
+        a.every_eff = a.every or c["every_s"]
         try:
             active = next((m for m in st["missions"] if not m.get("closed")), None)
             if active and ((proc is not None and proc.poll() is None) or mission_running(active["name"])):
-                time.sleep(a.every)               # mission running: it gates itself
+                time.sleep(a.every_eff)               # mission running: it gates itself
                 continue
             if active:
                 ms = mission_status(active["name"])
@@ -150,7 +187,7 @@ def main():
                 if ms.get("launched") and not ms.get("satellite_bound"):
                     log("resume_protect", name=active["name"], status=ms)   # deploy/bind are never gated
                     proc = start_mission(active, [], a.dry)
-                    time.sleep(a.every)
+                    time.sleep(a.every_eff)
                     continue
                 if ms.get("launched"):
                     active["monitor_runs"] = active.get("monitor_runs", 0) + 1
@@ -161,22 +198,35 @@ def main():
                         continue
                     proc = start_mission(active, [], a.dry)                 # monitor step (free)
                     save(st)
-                    time.sleep(a.every)
+                    time.sleep(a.every_eff)
                     continue
-            cands = evaluate((active["design"], active["dest"]) if active else None)
+            drawn = st.get("credit_drawn", 0.0)
+            if not active and drawn > 0:          # nothing in flight: pay credit back from spare cash
+                cash = (F.latest_pulse() or {}).get("cash") or 0
+                spare = cash - policy.policy()["min_cash_after_usd"] - c["repay_buffer_usd"]
+                if spare > 10000:
+                    credit("repay_credit", round(min(drawn, spare), -3), st)
+            cands = evaluate((active["design"], active["dest"]) if active else None, drawn)
             best = cands[0]
             key = "%s@%s" % (best["design"], best["dest"])
             streak = st["go_streak"].get(key, 0) + 1 if best["go"] else 0
             st["go_streak"] = {key: streak} if best["go"] else {}
             log("evaluate", best=key, go=best["go"], streak=streak, tick=best["tick"], debris_t=best["debris_t"],
-                price=best["price"], ev=best["ev"], ticks_left=best["ticks_left"], why=best["why"],
+                price=best["price"], ev=best["ev"], borrow=best["borrow"], ev_net=best["ev_net"], credit_drawn=drawn, ticks_left=best["ticks_left"], why=best["why"],
                 others=[{"c": "%s@%s" % (c["design"], c["dest"]), "go": c["go"], "ev": c["ev"],
                          "debris_t": c["debris_t"]} for c in cands[1:]])
             launched_count = sum(1 for m in st["missions"] if m.get("closed") != "aborted_pre_build")
-            if best["go"] and streak >= a.streak:
+            if best["go"] and streak >= c["streak"]:
                 if active:      # stopped before launch: re-decide on today's conditions
                     proc = start_mission(active, ["build", "launch"], a.dry)
-                elif launched_count < a.max_missions:
+                elif launched_count < c["max_missions"]:
+                    if best["borrow"] and not a.dry and not credit("draw_credit", best["borrow"], st):
+                        st["go_streak"] = {}
+                        save(st)
+                        time.sleep(a.every_eff)
+                        continue
+                    if best["borrow"]:
+                        time.sleep(6)             # let the next telemetry pulse show the cash
                     m = {"name": "auto%d" % (len(st["missions"]) + 1), "design": best["design"],
                          "dest": best["dest"], "az": best["az"], "started_tick": best["tick"]}
                     st["missions"].append(m)
@@ -187,7 +237,7 @@ def main():
             save(st)
         except Exception as e:      # never die silently: log and keep watching
             log("error", error="%s: %s" % (type(e).__name__, e))
-        time.sleep(a.every)
+        time.sleep(a.every_eff)
 
 
 if __name__ == "__main__":
