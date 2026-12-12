@@ -2,6 +2,8 @@
 
 See the [team playbooks and offline rehearsals](PLAYBOOKS.md) for competition preparation, evidence review and judging.
 
+**New to the game?** Start with [how the Space Race environment works](docs/ENVIRONMENT.md): diagrams of their server, our app, every API call, and how an order's result comes back to us. Picking up the work? Read the [handoff](HANDOFF.md) first.
+
 A starter repository for teams participating in the [Systems of Intelligence hackathon](https://mntnview-hack.durableintel.com/). Use this template to give your team a shared workspace for collaboration, code, infrastructure, and project documentation.
 
 Select **Use this template** on GitHub to create your team's repository, then invite your teammates as collaborators. GitHub repository access is separate from the Azure access configured below.
