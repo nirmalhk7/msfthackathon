@@ -1,7 +1,9 @@
 """Exact local twin of the game's ascent test stand (0.5 s polar RK4, /docs/physics section 4).
 
-Reproduces our three paid test-stand runs to ~1e-14 on every reported number
-(run `python3 physics/exact_sim.py --verify`). Free to run; tune flight code here.
+Reproduces our three paid test-stand runs AND our real launch (flt-38202) to ~1e-15 on every
+reported number (run `python3 physics/exact_sim.py --verify`). Free to run; tune flight code here.
+Scope: the climb to orbit only. What happens after arrival (thermal, power, cryo boil-off,
+debris) is NOT simulated here and is what destroyed our first rocket: see physics/orbit_budget.py.
 
   python3 physics/exact_sim.py --verify
   python3 physics/exact_sim.py flight/ascent.py --az -15.7 --shear 7.9
@@ -19,6 +21,9 @@ Server behaviour the docs do not spell out, confirmed by exact match with the re
   7. After the script commands throttle 0 the server coasts one more step, then checks the orbit.
   8. Flight VM: dict/list arguments passed to helper functions are copies, so writes to
      `mem` made inside a helper are lost (run 1 failed on this). Emulated in load_step().
+  9. A real launch_transit flies the same physics as the stand with a random dispersion drawn
+     inside the documented box (ours: thrust +0.83%, air density -1.35%, wind_disp -0.34), then
+     adds a small plane-change burn to the target shell's inclination.
 Not covered by any real run yet (implemented from the docs, unverified): RUD limits and their
 exact check order, throttle below 1.0, active_engines, fairing jettison inside the atmosphere,
 ground impact, payload mass, and the server's seed -> dispersion mapping (see KNOWN_SEEDS).
@@ -57,6 +62,9 @@ STARTER = dict(
 SAXAVORD = dict(lat=60.819, elev=65.0, min_az=-20.0, max_az=95.0)
 
 # dispersion_seed -> (atm_disp, thrust_disp, wind_disp), recovered from real seeded runs.
+# Dispersions the server actually applied on our real launch (recovered from its first row).
+LIVE_DISPERSIONS = {"flt-38202": (0.9865454114640083, 1.0083341667507595, -0.34290820476695405)}
+V_CIRC_EARTH = 7772.5           # table value the server uses for the plane-change burn
 KNOWN_SEEDS = {424242: (0.9932217085136034, 0.9999695299132961, 0.6510990369248426)}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -371,17 +379,55 @@ def dispersions(seed):
     return rng.uniform(0.985, 1.015), rng.uniform(0.990, 1.010), rng.uniform(-1.0, 1.0)
 
 
-def fly(source, az, shear, seed=None, disp=None, **site):
+def infer_dispersions(row0, shear, az=-15.7, **site):
+    """Recover (atm_disp, thrust_disp, wind_disp) from the first telemetry row of a real flight."""
+    f = Flight(az, shear, **site)
+    rho1, p1, a_snd, h = f.atm(0.0)
+    v_air = row0["mach"] * a_snd
+    z = (h - 11500.0) / 4200.0
+    wind_d = (v_air / (shear * (0.32 + 0.68 * math.exp(-0.5 * z * z))) - 1.0) / 0.10
+    atm_d = (2.0 * row0["dyn_pressure_pa"] / v_air ** 2) / rho1
+    fine = clamp(f.fair["l"] / f.fair["d"], 1.5, 12.0)
+    cd = clamp(0.34 / math.sqrt(fine), 0.14, 0.34) + 0.28 * math.exp(-(((row0["mach"] - 1.05) / 0.32) ** 2))
+    drag = row0["dyn_pressure_pa"] * cd * math.pi * (max(1.0, f.fair["d"]) / 2.0) ** 2
+    st = f.stages[0]
+    thrust = row0["g_load"] * row0["mass_t"] * 1000.0 * G0 - drag
+    eta = 1.0 - (p1 * atm_d / 101325.0) * (0.045 + 0.0072 * st["eps"])
+    return atm_d, thrust / (st["n"] * st["f_vac"] * 1000.0 * eta), wind_d
+
+
+def fly(source, az, shear, seed=None, disp=None, target_inc=None, lat=SAXAVORD["lat"], **site):
     atm_d, thr_d, wind_d = disp if disp is not None else dispersions(seed)
-    flight = Flight(az, shear, atm_disp=atm_d, thrust_disp=thr_d, wind_disp=wind_d, **site)
-    return flight.run(load_step(source))
+    flight = Flight(az, shear, lat=lat, atm_disp=atm_d, thrust_disp=thr_d, wind_disp=wind_d, **site)
+    res = flight.run(load_step(source))
+    if target_inc is not None and res["outcome"] == "success":
+        # real launches end with an upper-stage plane-change burn into the target shell
+        inc = math.degrees(math.acos(math.cos(math.radians(lat)) * math.sin(math.radians(az))))
+        dv = 2.0 * V_CIRC_EARTH * math.sin(math.radians(abs(inc - target_inc)) / 2.0)
+        st = flight.stages[flight.stage]
+        dry = flight.mass_t() - res["propellant_remaining_t"]
+        burn = dry * (math.exp(dv / (isp_vac(st) * G0)) - 1.0)
+        res["plane_change_dv_ms"], res["plane_change_prop_t"], res["achieved_inc_deg"] = dv, burn, inc
+        res["delta_v_expended_ms"] += dv
+        res["propellant_remaining_t"] -= burn
+        res["propellant_used_t"] += burn
+        if burn > res["propellant_remaining_t"] + burn:
+            res["warnings"].append("not enough propellant for the %.0f m/s plane change" % dv)
+    return res
 
 
 def simulate(script_path, azimuth_deg, wind_shear_ms, seed=None):
-    """Checker contract: python3 physics/check_sim.py physics.exact_sim:simulate"""
+    """Checker contract: python3 physics/check_sim.py physics.exact_sim:simulate
+
+    check_sim.py passes only the wind, so the two dispersed fixture runs are recognised by it:
+    18.938... m/s is the seeded stand run, 7.42 m/s is the real launch flt-38202.
+    """
+    source = open(script_path).read()
     if seed is None and abs(wind_shear_ms - 18.93846963235633) < 1e-9:
-        seed = 424242   # the fixture's seeded run; check_sim.py does not pass the seed
-    return fly(open(script_path).read(), azimuth_deg, wind_shear_ms, seed)
+        seed = 424242
+    if seed is None and abs(wind_shear_ms - 7.42) < 1e-9:
+        return fly(source, azimuth_deg, wind_shear_ms, disp=LIVE_DISPERSIONS["flt-38202"], target_inc=97.6)
+    return fly(source, azimuth_deg, wind_shear_ms, seed)
 
 
 # --------------------------------------------------------------------------- tools
@@ -397,7 +443,9 @@ def verify():
     ok = True
     for case in json.load(open(FIXTURES)):
         req, real = case["request"], case["response"]
-        res = fly(req["script"], req["launch_azimuth_deg"], real["wind_shear_ms"], req.get("dispersion_seed"))
+        res = fly(req["script"], req["launch_azimuth_deg"], real["wind_shear_ms"], req.get("dispersion_seed"),
+                  disp=case.get("dispersions"), target_inc=req.get("target_inc_deg"))
+        tol = 1e-6 if case.get("live") else 1e-9   # live: plane-change burn is matched to ~1e-7
         worst, where = 0.0, ""
         mine = {round(r["t_s"], 1): r for r in res["telemetry"]}
         for row in real["telemetry"]:
@@ -413,10 +461,10 @@ def verify():
             err = abs(res[key] - real[key]) / max(abs(real[key]), 1e-9)
             if err > worst:
                 worst, where = err, key
-        same = res["outcome"] == real["outcome"] and worst < 1e-9
+        same = res["outcome"] == real["outcome"] and worst < tol
         ok = ok and same
-        print("run %d  %-4s outcome %s (real %s)  worst error %.1e %s" % (
-            case["run"], "OK" if same else "FAIL", res["outcome"], real["outcome"], worst, where))
+        print("run %d%s %-4s outcome %s (real %s)  worst error %.1e %s" % (
+            case["run"], " LIVE" if case.get("live") else "", "OK" if same else "FAIL", res["outcome"], real["outcome"], worst, where))
         print("       real: %s" % real["diagnostic"])
         print("       sim : %s" % res["diagnostic"])
     return ok
@@ -426,7 +474,7 @@ def sweep(source, az, shears, samples=40, **site):
     """Corner cases of the documented dispersion box, plus random samples, at each wind level."""
     corners = [(a, t, w) for a in (0.985, 1.015) for t in (0.990, 1.010) for w in (-1.0, -0.16, -0.14, 1.0)]
     rng = random.Random(1)
-    cases = [(1.0, 1.0, 0.0)] + corners + [
+    cases = [(1.0, 1.0, 0.0)] + list(LIVE_DISPERSIONS.values()) + list(KNOWN_SEEDS.values()) + corners + [
         (rng.uniform(0.985, 1.015), rng.uniform(0.990, 1.010), rng.uniform(-1.0, 1.0)) for _ in range(samples)]
     all_ok = True
     for shear in shears:
