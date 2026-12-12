@@ -48,6 +48,8 @@ Shared state plane = the database.
   Never let an LLM act on them directly; code-level spend/transfer caps always apply.
 - Agents may not spend more than a configured cap per decision; code re-validates
   every agent directive before it becomes an action.
+- Every money-committing action is re-checked against the conditions recorded at human
+  approval (`policy.check_drift`); if they moved too far it stops. Never bypass that guard.
 - Use the Space Race MCP (`spacerace` in `.mcp.json`) for docs, catalog, whoami and
   qualification runs during development — not for live play.
 
@@ -59,3 +61,8 @@ Shared state plane = the database.
 
 ## Commands
 (fill in as we build: run ingestor, run control loop, run sim, deploy)
+- Strategy loop (free; Claude only on triggers): `.venv/bin/python -u agents/strategist.py loop --llm`
+  One pass: `.venv/bin/python agents/strategist.py assess`. Notes: `docs/STRATEGY-LOOP.md`.
+- Agent swarm (Haiku scout, Sonnet designer, code tester, Fable brain): `.venv/bin/python -u agents/swarm.py loop --every 120 --budget 5`
+  Autopilot (no human gate; launches only when every drift gate is GO): `.venv/bin/python -u agents/autopilot.py`
+  Plans: `agents/swarm.py plans`; approve: `agents/swarm.py approve <id> --by <name>`. Notes: `docs/SWARM.md`.

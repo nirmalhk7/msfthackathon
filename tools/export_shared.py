@@ -54,6 +54,15 @@ def main():
                                 + "/v1/catalog", timeout=30) as r:
         con.execute("insert into notes values('catalog_json', ?)", (r.read().decode(),))
     con.execute("insert into notes values('exported_at', datetime('now'))")
+    # Other teams have put token-shaped strings in public data (leaderboard names): never
+    # republish them. Redact every token-shaped string in every text column.
+    pat = re.compile(r"sr-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}")
+    for (t,) in con.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'").fetchall():
+        for c in [r[1] for r in con.execute("pragma table_info(%s)" % t)]:
+            q = "select rowid, %s from %s where %s like '%%sr-%%'" % (c, t, c)
+            for rowid, v in con.execute(q).fetchall():
+                if isinstance(v, str) and pat.search(v):
+                    con.execute("update %s set %s=? where rowid=?" % (t, c), (pat.sub("sr-REDACTED", v), rowid))
     con.commit()
     con.execute("vacuum")
     con.close()

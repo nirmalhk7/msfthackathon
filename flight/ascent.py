@@ -58,7 +58,218 @@ def aoa_limit_deg(telem, q):
     return degrees(asin(clamp(lim, 0.0, 1.0)))
 
 
-def step(telem, mem):
+def atm_frac(alt):
+    # air density and pressure as a share of sea level (game atmosphere, pad 65 m up)
+    h = max(0.0, alt) + 65.0
+    if h >= 110000.0:
+        return 0.0
+    hs = 7560.0
+    if h < 12000.0:
+        hs = 8736.0
+    return exp(-h / hs) * clamp((110000.0 - h) / 6000.0, 0.0, 1.0)
+
+
+# Checked after every stand-in below has been tried; a sensor still missing then has no safe
+# substitute, and the program stops at T+0 with every missing name in the error.
+REQUIRED = ["alt_m", "v_radial_ms", "v_tangential_ms", "stage_idx", "stage_fuel_t", "mass_t",
+            "max_thrust_kn", "speed_ms"]
+# Starter Lifter Mk-I constants used only when a sensor is missing.
+ROT_DEF = -61.363760494577434  # m/s, ground rotation speed along azimuth -15.7 from SaxaVord
+PAYLOAD_DEF = 9.8              # t, assumed payload when mass_t is missing
+DRY_REST = 4.212               # t, dry mass outside the two stages and the fairing
+DRY1 = 31.62721739130435
+DRY2 = 9.988695652173911
+FAIR_T = 1.6153846153846154
+PROP1 = 410.0
+PROP2 = 110.0
+RATE1 = 2.290571           # t/s, stage-1 propellant flow at full throttle (thrust_disp 1.0)
+RATE2 = 0.255008           # t/s, stage-2 propellant flow
+
+
+def step(telem_in, mem):
+    # Server v18.3 stopped sending body_mu_m3_s2 (test-stand run 5). Every sensor that can be
+    # rebuilt from the others, from vehicle constants or from history kept in `mem` gets a
+    # stand-in here. Nothing below changes a value the server did send.
+    telem = {}
+    for k in telem_in:
+        telem[k] = telem_in[k]
+    n = mem.get("n", 0)
+    mem["n"] = n + 1
+    if telem.get("body_mu_m3_s2", None) == None:
+        telem["body_mu_m3_s2"] = 3.986004418e14
+    if telem.get("body_radius_m", None) == None:
+        telem["body_radius_m"] = 6371000.0
+    mu = telem["body_mu_m3_s2"]
+    rb = telem["body_radius_m"]
+
+    # stage_idx: engine count or nozzle, else our own record of the stage_sep we commanded
+    if telem.get("stage_idx", None) == None:
+        st = mem.get("stage", 0)
+        ec = telem.get("engine_count", None)
+        ne = telem.get("nozzle_eps", None)
+        if ec != None:
+            st = 0
+            if ec < 5:
+                st = 1
+        elif ne != None:
+            st = 0
+            if ne > 40.0:
+                st = 1
+        telem["stage_idx"] = st
+    stage = telem["stage_idx"]
+    if telem.get("fairing_attached", None) == None:
+        telem["fairing_attached"] = mem.get("fair", True)
+
+    # altitude / radius: from each other, escape speed or local gravity, else integrate v_radial
+    alt = telem.get("alt_m", None)
+    r = telem.get("r_m", None)
+    vr = telem.get("v_radial_ms", None)
+    if alt == None:
+        if r == None:
+            ve = telem.get("escape_vel_ms", None)
+            lg = telem.get("local_g_ms2", None)
+            if ve != None and ve > 0.0:
+                r = 2.0 * mu / (ve * ve)
+            elif lg != None and lg > 0.0:
+                r = sqrt(mu / lg)
+        if r != None:
+            alt = r - rb
+        elif vr != None:
+            alt = mem.get("ai", 0.0) + 0.25 * (mem.get("vi", 0.0) + vr)
+            mem["ai"] = alt
+            mem["vi"] = vr
+        if alt != None:
+            telem["alt_m"] = alt
+    if telem.get("r_m", None) == None and alt != None:
+        if r == None:
+            r = alt + rb
+        telem["r_m"] = r
+
+    # v_radial: altitude change per step, pushed half a step forward
+    if vr == None and alt != None:
+        d1 = (alt - mem.get("a1", alt)) / 0.5
+        vr = d1 + 0.5 * (d1 - mem.get("d1", 0.0))
+        mem["d1"] = d1
+        telem["v_radial_ms"] = vr
+    if alt != None:
+        mem["a1"] = alt
+
+    # v_tangential: from inertial speed (exact size; sign from an air-relative estimate),
+    # else air-relative or surface speed plus ground rotation, else downrange change per step
+    vt = telem.get("v_tangential_ms", None)
+    rot = telem.get("rot_vel_ms", None)
+    if rot == None:
+        rot = ROT_DEF
+    sp = telem.get("speed_ms", None)
+    if sp == None:
+        sp = telem.get("orbital_speed_ms", None)
+    if vt == None and vr != None and r != None:
+        est = None
+        vrt = telem.get("v_rel_tangential_ms", None)
+        vs = telem.get("v_surface_ms", None)
+        dn = telem.get("downrange_m", None)
+        if vrt != None:
+            est = vrt + rot * r / rb
+        elif vs != None:
+            est = rot * r / rb + sqrt(max(0.0, vs * vs - vr * vr))
+        elif dn != None:
+            w1 = r * ((dn - mem.get("dn", dn)) / 0.5 + rot) / rb
+            est = w1 + 0.5 * (w1 - mem.get("w1", w1))
+            mem["w1"] = w1
+            mem["dn"] = dn
+        if sp != None:
+            if est == None:
+                est = 2.0 * mem.get("t1", rot) - mem.get("t2", rot)
+            vt = sqrt(max(0.0, sp * sp - vr * vr))
+            if est < 0.0:
+                vt = -vt
+            mem["t2"] = mem.get("t1", rot)
+            mem["t1"] = vt
+        else:
+            vt = est
+        if vt != None:
+            telem["v_tangential_ms"] = vt
+    if telem.get("speed_ms", None) == None:
+        if sp == None and vr != None and vt != None:
+            sp = hypot(vr, vt)
+        if sp != None:
+            telem["speed_ms"] = sp
+
+    # air speed and dynamic pressure
+    if telem.get("v_air_ms", None) == None and vr != None and vt != None and r != None:
+        vat = telem.get("v_rel_tangential_ms", None)
+        if vat == None:
+            vat = vt - rot * r / rb
+        telem["v_air_ms"] = hypot(vr, vat)
+    frac = None
+    if telem.get("atm_pressure_pa", None) != None:
+        frac = telem["atm_pressure_pa"] / 101325.0
+    elif alt != None:
+        frac = atm_frac(alt)
+    if telem.get("dyn_pressure_pa", None) == None and frac != None and telem.get("v_air_ms", None) != None:
+        telem["dyn_pressure_pa"] = 0.5 * 1.225 * frac * telem["v_air_ms"] * telem["v_air_ms"]
+
+    # propellant: mass change since liftoff, else engine-out signs, else our own burn clock
+    b1 = mem.get("b1", 0.0)
+    b2 = mem.get("b2", 0.0)
+    th = telem.get("max_thrust_kn", None)
+    if th == None:
+        se = telem.get("single_engine_thrust_kn", None)
+        ec = telem.get("engine_count", None)
+        if se != None and ec != None:
+            th = se * ec
+    fuel = telem.get("stage_fuel_t", None)
+    mass = telem.get("mass_t", None)
+    gl = telem.get("g_load", None)
+    if mass != None and n == 0:
+        mem["m0"] = mass
+    if fuel == None:
+        if stage != 0:
+            fuel = max(0.0, PROP2 - RATE2 * b2)
+        else:
+            m0 = mem.get("m0", None)
+            fuel = max(1.0, PROP1 - RATE1 * b1)
+            if mass != None and m0 != None:
+                fuel = PROP1 - (m0 - mass)
+                if telem["fairing_attached"] == False:
+                    fuel = fuel - FAIR_T
+            elif th != None:
+                if th <= 0.0:
+                    fuel = 0.0
+            elif gl != None and n > 20:
+                if gl < 0.3:
+                    fuel = 0.0
+            else:
+                # no engine-out sign at all: stage on the clock, late rather than early
+                fuel = max(0.0, PROP1 - 0.99 * RATE1 * b1)
+        telem["stage_fuel_t"] = fuel
+    if th == None and frac != None:
+        if stage == 0:
+            th = 8010.0 * max(0.20, 1.0 - clamp(frac * 0.1602, 0.0, 0.72))
+        else:
+            th = 1160.0 * max(0.20, 1.0 - clamp(frac * 0.6066, 0.0, 0.72))
+        if fuel <= 0.0:
+            th = 0.0
+    if th != None:
+        telem["max_thrust_kn"] = th
+    if mass == None and th != None:
+        mass = DRY_REST + PAYLOAD_DEF + DRY2 + fuel
+        if telem["fairing_attached"]:
+            mass = mass + FAIR_T
+        if stage == 0:
+            mass = mass + DRY1 + PROP2
+        elif gl != None and gl > 0.2 and th > 0.0 and mem.get("s2", 0) >= 2:
+            mass = th / (gl * 9.80665)   # measured acceleration beats the assumed payload
+        telem["mass_t"] = mass
+    if stage != 0:
+        mem["s2"] = mem.get("s2", 0) + 1
+
+    missing = ""
+    for k in REQUIRED:
+        if telem.get(k, None) == None:
+            missing = missing + " " + k
+    if missing != "":
+        return telem["MISSING SENSORS:" + missing]
     alt = telem["alt_m"]
     orb = orbit_of(telem)
     apo = orb[0]
@@ -108,4 +319,14 @@ def step(telem, mem):
         pitch = clamp(pitch, fpa - lim, fpa + lim)
 
     cmd["pitch_deg"] = clamp(pitch, -90.0, 90.0)
+
+    # history for the stand-ins above (top level of step: writes inside helpers are lost)
+    burn = 0.5 * clamp(cmd["throttle"], 0.32, 1.0)
+    if stage == 0 and cmd.get("stage_sep", False) == False:
+        mem["b1"] = b1 + burn
+    else:
+        mem["b2"] = b2 + burn
+        mem["stage"] = 1
+    if cmd.get("fairing_jettison", False):
+        mem["fair"] = False
     return cmd
