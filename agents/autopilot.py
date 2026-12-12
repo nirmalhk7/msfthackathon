@@ -102,7 +102,16 @@ def mission_status(name):
             "waiting": next((k for k, v in steps.items() if v.get("status") == "waiting_approval"), None)}
 
 
+def mission_running(name):
+    """True if a mission.py for this name is already running (e.g. it outlived an autopilot restart)."""
+    r = subprocess.run(["pgrep", "-f", "mission.py run --name %s " % name], capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
 def start_mission(m, approve, dry):
+    if mission_running(m["name"]):
+        log("mission_already_running", name=m["name"])
+        return None
     args = [PY, "-u", os.path.join(ROOT, "control", "mission.py"), "run", "--name", m["name"],
             "--design", m["design"], "--dest", m["dest"], "--azimuth", str(m["az"])]
     for a in approve:
@@ -128,7 +137,7 @@ def main():
     while True:
         try:
             active = next((m for m in st["missions"] if not m.get("closed")), None)
-            if active and proc is not None and proc.poll() is None:
+            if active and ((proc is not None and proc.poll() is None) or mission_running(active["name"])):
                 time.sleep(a.every)               # mission running: it gates itself
                 continue
             if active:
