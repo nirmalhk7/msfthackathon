@@ -31,11 +31,12 @@ class Ingestor:
         while True:
             epoch, seq = self.store.cursor()
             page = self.client.stream(seq)
-            if page["stream_epoch"] != epoch:
+            # The server stopped sending stream_epoch here around tick 2000; hello still carries it.
+            if page.get("stream_epoch", epoch) != epoch:
                 self.store.reset_epoch(page["stream_epoch"])
                 continue
             first = page["min_available_seq"]
-            if seq and first is not None and first > seq + 1:
+            if first is not None and first > seq + 1:
                 self.store.add_gap(epoch, seq + 1, first - 1, "evicted")
             self.store.add_packets(epoch, page["packets"])
             if not page["has_more"]:
@@ -68,6 +69,9 @@ class Ingestor:
                             self.on_packet(msg)
             except (OSError, ApiError, websockets.WebSocketException) as err:
                 log.warning("stream dropped: %s", type(err).__name__)
+            except Exception:
+                # A recorder that exits loses data for good, so log the fault and reconnect.
+                log.exception("ingest fault")
             await asyncio.sleep(delays[min(attempt, 3)])
             attempt += 1
 

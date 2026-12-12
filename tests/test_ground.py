@@ -151,3 +151,14 @@ def test_station_fits_lifter_and_stays_cool():
     assert d["mass_t"] <= 13.5 and d["slots_used"] <= d["slots"]
     rows = simulate((SW / "site_compute.py").read_text(), d)
     assert max(r["temp_k"] for r in rows) < 335 and rows[-1]["pflops"] == 9.0
+
+
+def test_backfill_without_stream_epoch_field():
+    store, api = Store(":memory:"), FakeApi()
+    store.reset_epoch(8)
+    body = page(8, [pkt(5), pkt(6)], first=5)
+    del body["stream_epoch"]
+    api.pages = [body]
+    Ingestor(store, api).backfill()
+    assert store.cursor() == (8, 6)
+    assert tuple(store.db.execute("SELECT from_seq, to_seq FROM gaps").fetchone()) == (1, 4)
