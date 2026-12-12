@@ -34,6 +34,12 @@ def margin(recipe, prices):
     return sum(t * prices[c] for c, t in recipe["outputs"].items()) - cost
 
 
+def our_power_income(bb):
+    pulse = bb.store.latest("telemetry_pulse")
+    v = pulse and pulse["data"].get("beamed_power_revenue_usd")
+    return {"Our power income so far": usd(v)} if v else {}
+
+
 def metrics(bb):
     """{industry: {label: value}} from the latest public snapshots. The first label is the headline figure."""
     snap = bb.snapshot("catalog")
@@ -75,7 +81,7 @@ def metrics(bb):
                     "Boosters recovered": f"{sum(s.get('booster_recovered_count') or 0 for s in board):,.0f}",
                     "Flight programs for sale": f"{len(rockets)}, from {cheapest(rockets)}",
                     "Fuel on Earth": f"{usd(prices['lox'])} LOX, {usd(prices['lch4'])} methane per t"},
-        "satellites": {"Power price": usd(macro["beamed_energy"]["clearing_price_usd"]) + " per MWh",
+        "satellites": our_power_income(bb) | {"Power price": usd(macro["beamed_energy"]["clearing_price_usd"]) + " per MWh",
                        "Power market filled": f"{share(macro['beamed_energy']['saturation_ratio'])} of demand",
                        "Computing price": usd(macro["orbital_compute"]["clearing_price_usd"]) + " per PFLOP-tick",
                        "Computing market filled": f"{share(macro['orbital_compute']['saturation_ratio'])} of demand",
