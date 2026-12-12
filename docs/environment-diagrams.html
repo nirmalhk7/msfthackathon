@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space Race environment diagrams</title>
+<style>
+body{font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:#fafaf7;color:#1d1d1f;max-width:1200px;margin:0 auto;padding:32px 24px 64px;line-height:1.5}
+h1{font-size:28px;margin:0 0 8px} h2{font-size:20px;margin:40px 0 12px}
+p.lead{color:#444;max-width:820px} a{color:#0b5cad}
+section{background:#fff;border:1px solid #e3e3dc;border-radius:12px;padding:20px;overflow-x:auto}
+#status{font-size:13px;color:#666}
+</style></head><body>
+<h1>How the Space Race environment works</h1>
+<p class="lead">The game is a server we can't see inside. We get JSON in (a live stream of packets) and send JSON out (orders called actions). We learn what an order did by listening to the stream, not by asking again. Full explanations, tables of every call and every packet: <a href="ENVIRONMENT.md">docs/ENVIRONMENT.md</a>. GitHub also renders these same diagrams directly in that file.</p>
+<p id="status">Rendering diagrams…</p>
+<section><h2>1. The big picture: their server vs. our bot</h2><pre class="mermaid">flowchart TB
+  subgraph THEIRS["Their side: Durable Intelligence game server (we can't change it)"]
+    direction LR
+    SIM["Live simulation&lt;br/&gt;1 tick = 2.5 s real time&lt;br/&gt;= 8.64 sim hours"]
+    VM["Flight computer on each rocket&lt;br/&gt;runs OUR step(telem, mem) code&lt;br/&gt;every 0.5 s of flight"]
+    STAND["Test stand&lt;br/&gt;practice flight with our code&lt;br/&gt;$2,000 per run"]
+    API["REST API&lt;br/&gt;reads + orders"]
+    WS["Live stream (WebSocket)&lt;br/&gt;keeps only the last 16 ticks = 40 s"]
+    MCP["MCP server&lt;br/&gt;docs, catalog, test stand&lt;br/&gt;for building, not for playing"]
+    SIM --- VM
+    SIM --&gt; WS
+    API --&gt; SIM
+  end
+
+  subgraph OURS["Our side: the bot we build (laptop, then Azure)"]
+    direction LR
+    REC["Recorder&lt;br/&gt;listens to the stream,&lt;br/&gt;saves every packet"]
+    DB[("Database (SQLite)&lt;br/&gt;our full memory")]
+    LOOP["Autopilot loop&lt;br/&gt;runs every tick,&lt;br/&gt;checks safety rules,&lt;br/&gt;sends orders"]
+    CODE["Flight program&lt;br/&gt;Python file in our repo"]
+    SIMLOCAL["Practice sim&lt;br/&gt;our copy of the physics,&lt;br/&gt;free"]
+    BRAIN["Claude strategist&lt;br/&gt;every 15-60 s,&lt;br/&gt;suggests next move"]
+    STATUS["Status page&lt;br/&gt;live logs for judges"]
+  end
+
+  DEV["Claude Code (us, now)&lt;br/&gt;writes code, reads docs via MCP"]
+
+  WS -- "packets: what happened" --&gt; REC
+  REC --&gt; DB
+  DB --&gt; LOOP
+  DB --&gt; BRAIN
+  BRAIN -- "suggestions (checked by code)" --&gt; DB
+  LOOP -- "orders: POST /v1/company/actions" --&gt; API
+  SIMLOCAL -- "tested" --&gt; CODE
+  CODE -- "uploaded as an order" --&gt; LOOP
+  DB --&gt; STATUS
+  DEV -.-&gt; MCP
+  DEV -.-&gt; CODE
+  DEV -. "paid practice runs" .-&gt; STAND
+</pre></section>
+<section><h2>2. We sent an order: how the result comes back</h2><pre class="mermaid">sequenceDiagram
+  autonumber
+  participant L as Our autopilot loop
+  participant A as Game API
+  participant S as Simulation
+  participant W as Live stream
+  participant R as Our recorder + DB
+
+  L-&gt;&gt;A: POST /v1/company/actions {actions:[...], idempotency_key}
+  A--&gt;&gt;L: 200 {ok, queued: N, deduplicated}  = only "in the queue"
+  Note over L,R: Nothing has happened yet. Mission state stays "pending".
+  S-&gt;&gt;S: next tick boundary (within 2.5 s): order executes
+  S-&gt;&gt;W: action_receipt {ok: true/false, summary, created_id, tick}
+  W-&gt;&gt;R: saved to DB
+  R-&gt;&gt;L: "order done" or "order failed: reason"
+  S-&gt;&gt;W: telemetry_pulse every tick (cash, fuel, weather, rocket state)
+  Note over S,W: For a launch, the flight runs onboard with OUR code
+  S-&gt;&gt;W: flight_playback {outcome, diagnostic, achieved apoapsis/periapsis, events}
+  W-&gt;&gt;R: saved, and only now do we call it "in orbit"
+</pre></section>
+<section><h2>3. One tick, step by step</h2><pre class="mermaid">flowchart LR
+  T0["Tick N starts"] --&gt; P["Stream: telemetry_pulse&lt;br/&gt;(cash, weather, rocket)"]
+  P --&gt; D["Recorder saves it"]
+  D --&gt; C{"Autopilot checks:&lt;br/&gt;weather clear? fuel loaded?&lt;br/&gt;code bound? cash above reserve?&lt;br/&gt;recorder up to date?"}
+  C -- "all yes" --&gt; O["POST order&lt;br/&gt;(with idempotency key)"]
+  C -- "any no" --&gt; H["Hold, log the reason"]
+  O --&gt; Q["Queued"]
+  Q --&gt; T1["Tick N+1: order executes,&lt;br/&gt;action_receipt arrives"]
+  H --&gt; T1
+</pre></section>
+<section><h2>4. The flight program, in one picture</h2><pre class="mermaid">flowchart LR
+  T["telem (sensor readings)&lt;br/&gt;altitude, radial + sideways speed,&lt;br/&gt;mass, fuel left, thrust, stage"] --&gt; F["step(telem, mem)&lt;br/&gt;our Python, runs every 0.5 s"]
+  M[("mem&lt;br/&gt;notes it keeps between calls,&lt;br/&gt;max 64 KB")] &lt;--&gt; F
+  F --&gt; C["commands&lt;br/&gt;throttle 0 or 0.32-1.0,&lt;br/&gt;pitch angle, stage_sep"]
+</pre></section>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:false, theme:"default", securityLevel:"strict"});
+const res=[];
+for (const el of document.querySelectorAll("pre.mermaid")) {
+  try { await mermaid.run({nodes:[el]}); res.push("ok"); } catch(e) { res.push("ERR: "+e.message); }
+}
+window.RESULT=res;
+document.getElementById("status").textContent = res.every(r=>r==="ok") ? "" : "Some diagrams failed to render: "+res.join(", ");
+</script>
+</body></html>
