@@ -46,6 +46,7 @@ KIT = None            # --kit: label of a packed satellite carried in kits: [...
 GUARDIAN = None       # --guardian: edge-* site program bound to the satellite and the spent stage
 ROCKET_BP = "bp_starter_lifter_mk1"
 SAT_BP = "bp-38959"   # bnl-powersat-1tx: frame + transmitter + battery + radiator, 9.8 t, $127k
+SAT_BUILD_USD = 127000 * 1.08   # insured kit build; control/mission.py sets these from control/designs.py
 MAX_BUILD_SPEND = 360000.0   # rocket ~$215k + satellite ~$137k with insurance
 # full tanks for the Starter Lifter Mk-I (S1 methalox 410 t + S2 hydrolox 110 t)
 FUEL = {"lox": 414.1, "lch4": 90.2, "lh2": 16.7}   # 15.7 fills the tank; +1 t spare for pad boil-off
@@ -113,9 +114,17 @@ def http(method, path, body=None, auth=True):
         return r.status, json.loads(r.read().decode() or "null")
 
 
+GUARD = None   # set by control/mission.py: callable(actions) that raises PolicyBlock on drift
+
+
 def post_actions(actions, key):
-    policy.check_actions(actions)   # raises PolicyBlock; nothing is sent
     """Enqueue a batch. Safe to retry: the idempotency key dedupes."""
+    policy.check_actions(actions)   # raises PolicyBlock; nothing is sent
+    if any(policy.is_commit(a) for a in actions):
+        if GUARD is None:
+            raise policy.PolicyBlock("money-committing action %s without a drift guard"
+                                     % [a["kind"] for a in actions if policy.is_commit(a)])
+        GUARD(actions)              # rule 6: conditions still match the approved decision
     body = {"actions": actions, "idempotency_key": key}
     for wait in (0.35, 0.8, 1.6, None):
         try:
@@ -206,7 +215,7 @@ def upload(st):
     """Free: compile and upload the ascent program and the caretaker. No assembly needed."""
     src = open(os.path.join(ROOT, "flight", "ascent.py")).read()
     if not st.get("program_id"):
-        policy.check_flight_program(src, SAT_MASS_T if KIT else 0.0)
+        policy.check_flight_program(src, SAT_MASS_T if KIT else 0.0, az=AZIMUTH, dest=DEST)
         s0 = max_seq()
         post_actions([{"kind": "upload_flight_software", "name": PROGRAM_NAME, "phase": "ascent",
                        "source": src}], "bnl-upload-%s-%s" % (PROGRAM_NAME, KEY_SUFFIX))
@@ -468,7 +477,7 @@ def build_one(st, what, action, usd):
 def build(st):
     """Satellite kit first (if it fails nothing else is spent), then the rocket. Both insured."""
     build_one(st, "kit", {"kind": "build_assembly", "blueprint_id": SAT_BP, "node_id": "earth_saxavord",
-                          "label": KIT, "packed": True, "insured": True}, 127000 * 1.08)
+                          "label": KIT, "packed": True, "insured": True}, SAT_BUILD_USD)
     build_one(st, "rocket", {"kind": "build_assembly", "blueprint_id": ROCKET_BP, "node_id": "earth_saxavord",
                              "label": "bnl-lifter-%s" % KEY_SUFFIX, "insured": True}, 199089 * 1.08)
     log("built", kit=st["kit_id"], rocket=st["rocket_id"])
@@ -494,7 +503,7 @@ def sim_gate(wind):
     src = open(os.path.join(ROOT, "flight", "ascent.py")).read()
     try:
         least = policy.check_flight_program(src, SAT_MASS_T if KIT else 0.0, shears=(wind,),
-                                            min_fuel_t=MIN_SIM_FUEL_T)
+                                            min_fuel_t=MIN_SIM_FUEL_T, az=AZIMUTH, dest=DEST)
     except policy.PolicyBlock as e:
         log("sim_gate", wind=round(wind, 1), blocked=str(e))
         return False

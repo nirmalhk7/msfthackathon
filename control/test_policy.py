@@ -21,4 +21,23 @@ print(blocked(P.check_spend, 500000.0, "build", 3.9e6))
 print(blocked(P.check_spend, 100000.0, "fuel", 3.05e6))
 print(blocked(P.check_flight_program, open(os.path.join(P.ROOT, "flight", "ascent.py")).read().replace(
     'telem.get("body_mu_m3_s2", None) == None', 'False'), 9.8))
+
+# Rule 6: drift between the approved decision and now (pure, no network)
+dec = {"tick": 4300, "dest": "leo_return", "debris_t": 0.0, "risk_pct": 75.0, "price": 166.0, "ev": 750000}
+assert P.check_drift(dec, dict(dec, tick=4400, debris_t=0.4, price=150.0, ev=600000, ticks_left=5000)) == []
+for change, expect in [({"tick": 4600}, "ticks old"), ({"debris_t": 1.5}, "debris rose"),
+                       ({"debris_t": 2.5, "tick": 4301}, "debris 2.5 t >"), ({"ticks_left": 500}, "before the scoring tick"), ({"risk_pct": 100.0, "debris_t": 0.0, "tick": 4301}, None),
+                       ({"price": 120.0}, "price fell"), ({"ev": 300000}, "EV fell"), ({"ev": -5000}, "EV is now"),
+                       ({"dest": "sso_polar"}, "destination changed"), ({"debris_t": None}, "no debris reading")]:
+    why = P.check_drift(dec, dict(dec, **change))
+    if expect is None:
+        assert why == [], why           # +25 points of risk is inside the 30-point limit
+        continue
+    assert any(expect in w for w in why), (change, why)
+    print("drift:", why[0])
+assert P.check_drift(None, dec) and "no approved decision" in P.check_drift(None, dec)[0]
+assert P.is_commit({"kind": "launch_transit"}) and P.is_commit({"kind": "spot_trade", "delta_tonnes": 5})
+assert not P.is_commit({"kind": "spot_trade", "delta_tonnes": -5})
+assert not any(P.is_commit({"kind": k}) for k in ("deploy_kit", "bind_site_autonomy", "upload_flight_software",
+                                                   "set_policy", "repack_assembly"))
 print("all policy checks block as expected")
