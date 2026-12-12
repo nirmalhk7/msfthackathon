@@ -153,7 +153,10 @@ class Orbit:
                 hit = True
         # income while alive: thermal factor per docs, dish visible ~2/3 of ticks (GUESS)
         therm = 1.0 if 218.0 <= self.T <= 335.0 else max(0.0, 1.0 - (self.T - 335.0) / 50.0) if self.T > 335.0 else 0.0
-        self.revenue += (c["pflops"] * 428.0 * therm * 0.66 + c["beam_mw"] * TICK_H * 0.88 * 446.0) * self.duty * self.ratio * (self.health > 0.05)
+        surplus = max(0.0, gen - demand) / gen if gen > 0 else 0.0      # only power not used on board is beamed
+        coupling = {"geo_ring": 1.0, "meo_ring": 0.88, "sso_polar": 0.88}.get(self.node, 0.62)
+        self.revenue += (c["pflops"] * 428.0 * therm * 0.66 * self.duty
+                         + c["beam_mw"] * TICK_H * coupling * 446.0 * surplus) * self.ratio * (self.health > 0.05)
         self.log.append(dict(tick=k, bus=self.T, batt=self.batt, ratio=self.ratio, health=self.health, hit=hit,
                              duty=self.duty, loop=self.sel))
         if self.health <= 0.05 and self.dead is None:
