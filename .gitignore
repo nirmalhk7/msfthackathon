@@ -164,3 +164,11 @@ Desktop.ini
 
 # Ground segment local state (telemetry DB, approvals)
 var/
+# Space Race local state (from our original .gitignore)
+*.sqlite
+*.sqlite-journal
+*.db
+spacerace-docs/
+
+# MCP config can hold tokens
+.mcp.json
