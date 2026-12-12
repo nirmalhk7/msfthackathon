@@ -4,6 +4,11 @@ Four Claude agents (Claude Agent SDK) scout, plan, design and test. They share t
 shell, file, web or game access. Plain code does the arithmetic, decides pass or fail, and is the only thing that can
 send game actions. Tommy makes every decision on the owner page. Discord is not used.
 
+The Scout reports on ten industries every round: rockets, satellites, gas, pharma, ground rental, telecom, space
+logistics, semiconductor, refinery and rare earth (asteroid mining). `swarm/industries.py` works out the figures from free
+public data. The Strategist gives each one a stance (pursue, watch or avoid) and a next step, and answers what the owner
+writes on the page. Only satellites can go on to design and launch; the rest is advice.
+
 ```
 feeds ──► Scout ──► Strategist ──► Designer ◄──► Tester ──► Strategist ──► owner page ──► Executor
 (code)   findings    goal+budget    designs      both sims    proposal      approve       (code)
@@ -31,8 +36,11 @@ On a laptop with Claude Code signed in, the agents use that sign-in. Anywhere el
 ## Rules enforced by code
 
 - A plan runs only with an approval made with the owner key, for that exact action list (digest), within 30 minutes.
-- Only a design that passed every check can be proposed. Reports must contain Chinese as well as English.
+- Only a design that passed every check can be proposed. The Scout and Strategist must cover all ten industries.
 - `SWARM_LIVE` is off by default: the Executor then previews and sends nothing.
+- `SWARM_AUTO_APPROVE=1` is the owner's standing approval: the Executor runs a plan that passed every test without a
+  click. All other checks still apply, the plan must fit our cash, the owner has `SWARM_VETO_S` (120) seconds to reject,
+  and the page has buttons to pause new plans or stop a running one.
 - Caps: `SWARM_MAX_PLAN_USD` and `SWARM_TOTAL_CAP_USD` in game dollars (default 500,000 each);
   `SWARM_TURN_BUDGET_USD` (0.75) and `SWARM_DAILY_BUDGET_USD` (20) in real Claude dollars.
 - Other teams' listings reach only the Scout, marked as untrusted.
@@ -45,7 +53,7 @@ On a laptop with Claude Code signed in, the agents use that sign-in. Anywhere el
   `ground/store.py`.
 - Put the four secrets in Key Vault and give each container only the ones in the table above.
 - The container argument is the role, for example `["swarm", "scout"]` or `["ground.ingest"]`.
-- The page has one shared key and no login. Keep ingress internal or behind Entra ID sign-in, and HTTPS only.
+- The owner signs in with one shared key; anyone who can open the page can read it. Keep ingress internal or behind Entra ID sign-in, and HTTPS only.
 - Run only one recorder and one executor per team token.
 
 ## Known limits

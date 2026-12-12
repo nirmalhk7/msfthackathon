@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS sw_snapshots(id INTEGER PRIMARY KEY, name TEXT, tick 
 CREATE INDEX IF NOT EXISTS sw_snap ON sw_snapshots(name, id);
 CREATE TABLE IF NOT EXISTS sw_findings(id INTEGER PRIMARY KEY, topic TEXT, summary TEXT, evidence TEXT,
   importance INTEGER, tick INTEGER, at REAL, used INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sw_briefs(id INTEGER PRIMARY KEY, industry TEXT, stance TEXT, view TEXT, next_step TEXT,
+  tick INTEGER, at REAL);
 CREATE TABLE IF NOT EXISTS sw_goals(id INTEGER PRIMARY KEY, objective TEXT, node TEXT, budget_usd REAL,
   horizon_ticks INTEGER, reason TEXT, status TEXT, round INTEGER DEFAULT 1, at REAL);
 CREATE TABLE IF NOT EXISTS sw_designs(id INTEGER PRIMARY KEY, goal_id INTEGER, round INTEGER, name TEXT, node TEXT,

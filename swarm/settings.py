@@ -15,6 +15,8 @@ POLL_S = num("SWARM_POLL_S", 5)
 MAX_ROUNDS = int(num("SWARM_MAX_ROUNDS", 3))              # Designer/Tester rounds per goal
 
 LIVE = os.environ.get("SWARM_LIVE") == "1"                # off: the Executor only previews
+AUTO_APPROVE = os.environ.get("SWARM_AUTO_APPROVE") == "1"  # on: a plan that passed every test needs no click
+VETO_S = num("SWARM_VETO_S", 120)                          # time the owner has to reject before an automatic start
 MAX_PLAN_USD = num("SWARM_MAX_PLAN_USD", 500_000)         # in-game dollars, one plan
 TOTAL_CAP_USD = num("SWARM_TOTAL_CAP_USD", 500_000)       # in-game dollars, all live plans together
 PLAN_TTL_S = num("SWARM_PLAN_TTL_S", 1800)                # prices and debris move, so approvals expire

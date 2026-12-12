@@ -11,7 +11,7 @@ async def scout(bb):
     last = bb.one("SELECT MAX(at) t FROM sw_runs WHERE role='scout'")["t"] or 0
     if not bb.snapshot("catalog") or time.time() - last < settings.SCOUT_EVERY_S:
         return False
-    await agents.run_agent(bb, "scout", agents.SCOUT, agents.scout_tools(bb), "Scout the market now.")
+    await agents.run_agent(bb, "scout", agents.SCOUT, agents.scout_tools(bb), "Scout all ten industries now.")
     return True
 
 
@@ -34,11 +34,14 @@ async def strategist(bb):
     fresh = bb.rows("SELECT id FROM sw_findings WHERE used=0")
     waiting = bb.one(f"SELECT 1 FROM sw_goals WHERE status IN {BUSY}")
     plan = bb.one("SELECT 1 FROM sw_plans WHERE status IN ('waiting','approved','executing')")
-    if not notes and (not fresh or waiting or plan):
+    if not notes and not fresh:
         return False
-    prompt = ("Read the situation. Answer any new owner notes with report_to_owner. "
+    prompt = ("Read the situation. "
+              + ("Answer every new owner note with report_to_owner. " if notes else "")
+              + ("Update your view of all ten industries with brief_industries, then send the owner one short message on "
+                 "what stands out, including our cash and spacecraft. Do not send a separate message about designs. " if fresh else "")
               + ("A goal or plan is already in progress, so do not set another." if waiting or plan else
-                 "Then set one goal for the Designer, or report to the owner if nothing is worth designing now."))
+                 "Set one goal for the Designer if a satellite is worth designing now."))
     if await agents.run_agent(bb, "strategist", agents.STRATEGIST, tools, prompt):
         bb.run(f"UPDATE sw_owner_notes SET used=1 WHERE id IN ({','.join(str(n['id']) for n in notes) or 'NULL'})")
         bb.run(f"UPDATE sw_findings SET used=1 WHERE id IN ({','.join(str(f['id']) for f in fresh) or 'NULL'})")
@@ -81,4 +84,4 @@ ROLES = {"scout": scout, "strategist": strategist, "designer": designer, "tester
 
 def summary(bb):
     return json.dumps({t: bb.one(f"SELECT COUNT(*) n FROM sw_{t}")["n"] for t in
-                       ("findings", "goals", "designs", "tests", "plans", "messages")})
+                       ("findings", "briefs", "goals", "designs", "tests", "plans", "messages")})

@@ -20,7 +20,10 @@ def fetch(path):
 def trim(name, data):
     if name == "catalog":
         return {"tick": data.get("tick"), "modules": data["modules"], "recent_impacts": data["recent_impacts"],
-                "active_shocks": data["active_shocks"],
+                "active_shocks": data["active_shocks"], "recipes": data["recipes"],
+                "spot_prices_earth": data["spot_prices_earth"],
+                "spot_prices_by_hub": {k: v for k, v in data["spot_prices_by_hub"].items() if not k.startswith("earth")},
+                "asteroids": [n["id"] for n in data["nodes"] if n["kind"] == "asteroid"],
                 "nodes": [{k: n.get(k) for k in ("id", "name", "body_id", "kind", "orbital_debris_t",
                                                  "collision_risk_pct", "orbital_elements")}
                           for n in data["nodes"] if n["kind"] == "orbital"]}

@@ -6,7 +6,7 @@ import time
 import pytest
 
 from ground.daemon import Daemon, Halt
-from swarm import agents, console, engineering, executor, missions, settings
+from swarm import agents, console, engineering, executor, industries, missions, settings
 from swarm.blackboard import Blackboard
 
 NODE = {"id": "leo_return", "name": "LEO", "body_id": "earth", "kind": "orbital", "orbital_debris_t": 0.0,
@@ -39,12 +39,12 @@ def make_design(bb, passed=True):
     return did
 
 
-BOTH = {"title_en": "Launch", "title_zh": "发射", "body_en": "Launch one.", "body_zh": "发射一颗。"}
+NOTE = {"title": "Launch", "body": "Launch one."}
 
 
 def propose(bb, passed=True):
     did = make_design(bb, passed)
-    reply = call(agents.strategist_tools(bb), "propose_plan", {"design_id": did, **BOTH})
+    reply = call(agents.strategist_tools(bb), "propose_plan", {"design_id": did, **NOTE})
     return reply, bb.one("SELECT * FROM sw_plans ORDER BY id DESC LIMIT 1")
 
 
@@ -65,16 +65,28 @@ def test_only_passed_designs_can_be_proposed(bb):
     assert reply["is_error"] and plan is None
 
 
-def test_owner_messages_must_include_chinese(bb):
-    reply = call(agents.strategist_tools(bb), "report_to_owner", BOTH | {"body_zh": "English only"})
-    assert reply["is_error"] and not bb.rows("SELECT * FROM sw_messages")
+def ten(**fields):
+    return {"reports": [{"industry": k, **fields} for k in industries.INDUSTRIES]}
+
+
+def test_scout_and_strategist_must_cover_all_ten_industries(bb):
+    assert len(industries.INDUSTRIES) == 10
+    scout = ten(observation="x", evidence="y", importance=3)
+    brief = ten(stance="watch", view="x", next_step="y")
+    short = {"reports": scout["reports"][:9]}
+    assert call(agents.scout_tools(bb), "post_industry_reports", short)["is_error"]
+    assert not bb.rows("SELECT * FROM sw_findings")
+    assert not call(agents.scout_tools(bb), "post_industry_reports", scout)["is_error"]
+    assert not call(agents.strategist_tools(bb), "brief_industries", brief)["is_error"]
+    assert len(bb.rows("SELECT * FROM sw_findings WHERE used=0")) == len(agents.latest_briefs(bb)) == 10
 
 
 def test_no_agent_tool_can_approve_or_send(bb):
     goal = {"id": 1, "node": "leo_return", "budget_usd": 1, "horizon_ticks": 1, "round": 1}
     names = {t.name for tools in (agents.scout_tools(bb), agents.strategist_tools(bb), agents.designer_tools(bb, goal),
                                   agents.tester_tools(bb, goal)) for t in tools}
-    assert names == {"read_market", "read_orbits", "read_competitors", "read_listings", "read_company", "post_finding",
+    assert names == {"read_market", "read_orbits", "read_competitors", "read_listings", "read_company",
+                     "read_industries", "post_industry_reports", "brief_industries",
                      "read_situation", "read_results", "set_goal", "report_to_owner", "propose_plan", "read_brief",
                      "submit_design", "list_designs", "run_tests", "give_feedback"}
 
@@ -115,6 +127,21 @@ def test_executor_rechecks_everything(bb, monkeypatch, change):
     assert bb.one("SELECT status FROM sw_plans")["status"] == "refused"
 
 
+@pytest.mark.parametrize("cash,paused,status", [(3e6, False, "executing"), (1e5, False, "refused"), (3e6, True, "waiting")])
+def test_standing_approval_keeps_the_other_checks(bb, monkeypatch, cash, paused, status):
+    monkeypatch.setattr(settings, "LIVE", True)
+    monkeypatch.setattr(settings, "AUTO_APPROVE", True)
+    propose(bb)
+    assert executor.step(bb, FakeClient) is False        # still inside the owner's veto window
+    monkeypatch.setattr(settings, "VETO_S", 0)
+    bb.store.put("swarm:paused", paused)
+    bb.store.reset_epoch(1)
+    bb.store.add_packets(1, [{"seq": 1, "tick": 100, "kind": "telemetry_pulse", "data": {
+        "cash": cash, "assemblies": [], "home_weather": {"clearance": "clear", "wind_shear_ms": 5.0}}}])
+    executor.step(bb, FakeClient)
+    assert bb.one("SELECT status FROM sw_plans")["status"] == status
+
+
 class FakeClient:
     def __init__(self):
         self.sent = []
@@ -134,6 +161,7 @@ def test_approved_live_plan_flies_in_order_with_real_ids(bb, monkeypatch):
     bb.store.reset_epoch(1)
     client, seq, tick, ids = FakeClient(), 0, 100, {"build": ["kit-7", "asm-8"], "deploy": ["asm-9"]}
     steps = json.loads(plan["mission"])["steps"]
+    bb.store.add_packets(1, [{"seq": 0, "tick": 100, "kind": "telemetry_pulse", "data": {"cash": 3e6, "assemblies": []}}])
     seen = 0
     for _ in range(60):
         tick += 1
@@ -164,3 +192,25 @@ def test_missing_receipt_id_halts(bb):
     mission = {"id": "m", "max_spend_usd": 1, "steps": []}
     with pytest.raises(Halt):
         Daemon(bb.store, None, mission).resolve("$ref:build:0")
+
+
+def test_page_shows_approval_controls_only_to_the_owner(bb, monkeypatch):
+    monkeypatch.setattr(settings, "OWNER_KEY", "k")
+    _, plan = propose(bb)
+    bb.add("messages", kind="report", title_en="<script>x</script>", body_en="y")
+    assert 'value="approve"' in console.page(bb, owner=True)
+    public = console.page(bb, owner=False)
+    assert 'value="approve"' not in public and "<script>x" not in public
+    assert not console.same("", "") and not console.same("wrong", "k")
+
+
+def test_owner_can_reject_and_stop(bb, monkeypatch):
+    monkeypatch.setattr(settings, "LIVE", True)
+    monkeypatch.setattr(settings, "AUTO_APPROVE", True)
+    monkeypatch.setattr(settings, "VETO_S", 0)
+    _, plan = propose(bb)
+    console.record(bb, {"act": "reject", "plan": str(plan["id"]), "digest": plan["digest"]})
+    assert executor.step(bb, lambda: pytest.fail("client created")) is False
+    bb.run("UPDATE sw_plans SET status='executing'")
+    console.record(bb, {"act": "stop", "plan": str(plan["id"])})
+    assert executor.step(bb, lambda: pytest.fail("client created")) is False

@@ -28,12 +28,14 @@ services:
     environment:
       SWARM_OWNER_KEY: ${SWARM_OWNER_KEY:?set SWARM_OWNER_KEY}
       SWARM_LIVE: ${SWARM_LIVE:-0}
+      SWARM_AUTO_APPROVE: ${SWARM_AUTO_APPROVE:-0}
   executor:
     <<: *base
     command: [swarm, executor]
     environment:
       SPACERACE_API_TOKEN: ${SPACERACE_API_TOKEN:?set SPACERACE_API_TOKEN}
       SWARM_LIVE: ${SWARM_LIVE:-0}
+      SWARM_AUTO_APPROVE: ${SWARM_AUTO_APPROVE:-0}
       SWARM_MAX_PLAN_USD: ${SWARM_MAX_PLAN_USD:-500000}
       SWARM_TOTAL_CAP_USD: ${SWARM_TOTAL_CAP_USD:-500000}
 volumes: {board: {}}
