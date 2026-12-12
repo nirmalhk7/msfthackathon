@@ -1,0 +1,647 @@
+{
+ "note": "Per-tick telemetry_pulse of asm_starter_lifter_1 in sso_polar after real launch flt-38202 until it was destroyed (tick 1925). 1 tick = 8.64 sim hours. Site program bnl-guardian-v1 bound at tick 1912.",
+ "site_program_bound_tick": 1912,
+ "destroyed_tick": 1925,
+ "telemetry": [
+  {
+   "tick": 1875,
+   "node": "earth_saxavord",
+   "health": 1.0,
+   "bus_temp_k": 285.6,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.51
+  },
+  {
+   "tick": 1876,
+   "node": "sso_polar",
+   "health": 1.0,
+   "bus_temp_k": 278.3,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.49
+  },
+  {
+   "tick": 1877,
+   "node": "sso_polar",
+   "health": 0.98,
+   "bus_temp_k": 281.1,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.45
+  },
+  {
+   "tick": 1878,
+   "node": "sso_polar",
+   "health": 0.96,
+   "bus_temp_k": 283.2,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.36
+  },
+  {
+   "tick": 1879,
+   "node": "sso_polar",
+   "health": 0.95,
+   "bus_temp_k": 284.9,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.27
+  },
+  {
+   "tick": 1880,
+   "node": "sso_polar",
+   "health": 0.93,
+   "bus_temp_k": 286.6,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.18
+  },
+  {
+   "tick": 1881,
+   "node": "sso_polar",
+   "health": 0.91,
+   "bus_temp_k": 288.6,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.1
+  },
+  {
+   "tick": 1882,
+   "node": "sso_polar",
+   "health": 0.9,
+   "bus_temp_k": 291.0,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 25.01
+  },
+  {
+   "tick": 1883,
+   "node": "sso_polar",
+   "health": 0.88,
+   "bus_temp_k": 293.9,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.92
+  },
+  {
+   "tick": 1884,
+   "node": "sso_polar",
+   "health": 0.87,
+   "bus_temp_k": 297.3,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.83
+  },
+  {
+   "tick": 1885,
+   "node": "sso_polar",
+   "health": 0.85,
+   "bus_temp_k": 301.1,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.74
+  },
+  {
+   "tick": 1886,
+   "node": "sso_polar",
+   "health": 0.83,
+   "bus_temp_k": 304.8,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.65
+  },
+  {
+   "tick": 1887,
+   "node": "sso_polar",
+   "health": 0.82,
+   "bus_temp_k": 308.3,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.57
+  },
+  {
+   "tick": 1888,
+   "node": "sso_polar",
+   "health": 0.8,
+   "bus_temp_k": 311.7,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.48
+  },
+  {
+   "tick": 1889,
+   "node": "sso_polar",
+   "health": 0.79,
+   "bus_temp_k": 315.0,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.39
+  },
+  {
+   "tick": 1890,
+   "node": "sso_polar",
+   "health": 0.77,
+   "bus_temp_k": 318.2,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.3
+  },
+  {
+   "tick": 1891,
+   "node": "sso_polar",
+   "health": 0.75,
+   "bus_temp_k": 321.2,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.22
+  },
+  {
+   "tick": 1892,
+   "node": "sso_polar",
+   "health": 0.74,
+   "bus_temp_k": 324.2,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.13
+  },
+  {
+   "tick": 1893,
+   "node": "sso_polar",
+   "health": 0.72,
+   "bus_temp_k": 327.0,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 24.04
+  },
+  {
+   "tick": 1894,
+   "node": "sso_polar",
+   "health": 0.71,
+   "bus_temp_k": 329.7,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.95
+  },
+  {
+   "tick": 1895,
+   "node": "sso_polar",
+   "health": 0.69,
+   "bus_temp_k": 332.3,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.87
+  },
+  {
+   "tick": 1896,
+   "node": "sso_polar",
+   "health": 0.67,
+   "bus_temp_k": 334.8,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.78
+  },
+  {
+   "tick": 1897,
+   "node": "sso_polar",
+   "health": 0.66,
+   "bus_temp_k": 337.2,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.69
+  },
+  {
+   "tick": 1898,
+   "node": "sso_polar",
+   "health": 0.64,
+   "bus_temp_k": 339.5,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.6
+  },
+  {
+   "tick": 1899,
+   "node": "sso_polar",
+   "health": 0.63,
+   "bus_temp_k": 341.7,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.52
+  },
+  {
+   "tick": 1900,
+   "node": "sso_polar",
+   "health": 0.61,
+   "bus_temp_k": 343.9,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.43
+  },
+  {
+   "tick": 1901,
+   "node": "sso_polar",
+   "health": 0.59,
+   "bus_temp_k": 345.9,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.34
+  },
+  {
+   "tick": 1902,
+   "node": "sso_polar",
+   "health": 0.58,
+   "bus_temp_k": 347.9,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.26
+  },
+  {
+   "tick": 1903,
+   "node": "sso_polar",
+   "health": 0.56,
+   "bus_temp_k": 349.8,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.17
+  },
+  {
+   "tick": 1904,
+   "node": "sso_polar",
+   "health": 0.55,
+   "bus_temp_k": 351.6,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.08
+  },
+  {
+   "tick": 1905,
+   "node": "sso_polar",
+   "health": 0.53,
+   "bus_temp_k": 353.4,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 23.0
+  },
+  {
+   "tick": 1906,
+   "node": "sso_polar",
+   "health": 0.52,
+   "bus_temp_k": 355.1,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 22.91
+  },
+  {
+   "tick": 1907,
+   "node": "sso_polar",
+   "health": 0.5,
+   "bus_temp_k": 356.7,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 22.83
+  },
+  {
+   "tick": 1908,
+   "node": "sso_polar",
+   "health": 0.48,
+   "bus_temp_k": 358.3,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 22.74
+  },
+  {
+   "tick": 1909,
+   "node": "sso_polar",
+   "health": 0.47,
+   "bus_temp_k": 359.8,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 22.66
+  },
+  {
+   "tick": 1910,
+   "node": "sso_polar",
+   "health": 0.45,
+   "bus_temp_k": 361.2,
+   "battery_kwh": 60.0,
+   "power_ratio": 1.0,
+   "fuel_t": 22.57
+  },
+  {
+   "tick": 1911,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 362.6,
+   "battery_kwh": 59.0,
+   "power_ratio": 1.0,
+   "fuel_t": 22.49
+  },
+  {
+   "tick": 1912,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 365.2,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.22,
+   "fuel_t": 22.45
+  },
+  {
+   "tick": 1913,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 362.9,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 22.38
+  },
+  {
+   "tick": 1914,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 360.8,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 22.3
+  },
+  {
+   "tick": 1915,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 358.8,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 22.23
+  },
+  {
+   "tick": 1916,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 356.8,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 22.16
+  },
+  {
+   "tick": 1917,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 355.0,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 22.09
+  },
+  {
+   "tick": 1918,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 353.3,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 22.02
+  },
+  {
+   "tick": 1919,
+   "node": "sso_polar",
+   "health": 0.44,
+   "bus_temp_k": 351.6,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 21.95
+  },
+  {
+   "tick": 1920,
+   "node": "sso_polar",
+   "health": 0.29,
+   "bus_temp_k": 350.0,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.05,
+   "fuel_t": 21.88
+  },
+  {
+   "tick": 1921,
+   "node": "sso_polar",
+   "health": 0.15,
+   "bus_temp_k": 348.3,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.03,
+   "fuel_t": 21.81
+  },
+  {
+   "tick": 1922,
+   "node": "sso_polar",
+   "health": 0.15,
+   "bus_temp_k": 346.4,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.02,
+   "fuel_t": 21.73
+  },
+  {
+   "tick": 1923,
+   "node": "sso_polar",
+   "health": 0.15,
+   "bus_temp_k": 344.5,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.02,
+   "fuel_t": 21.66
+  },
+  {
+   "tick": 1924,
+   "node": "sso_polar",
+   "health": 0.15,
+   "bus_temp_k": 342.7,
+   "battery_kwh": 0.0,
+   "power_ratio": 0.02,
+   "fuel_t": 21.58
+  }
+ ],
+ "events": [
+  {
+   "tick": 1875,
+   "category": "launch",
+   "severity": "milestone",
+   "message": "Starter Lifter Mk-I reached sso_polar (165x180 km, Max-Q 40.3 kPa)!"
+  },
+  {
+   "tick": 1876,
+   "category": "logistics",
+   "severity": "info",
+   "message": "asm_starter_lifter_1 arrived at sso_polar from earth_saxavord (0.0t cargo, 0 kits)"
+  },
+  {
+   "tick": 1877,
+   "category": "subsystem_fault",
+   "severity": "warning",
+   "message": "TELEMETRY ANOMALY [cryo_ullage] on Starter Lifter Mk-I (asm_starter_lifter_1) at sso_polar: Cryogenic tank ullage self-pressurizing (315.0 kPa; relief vents >285 kPa) \u2014 raise cryocooler_kw for Carnot ZBO"
+  },
+  {
+   "tick": 1879,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 8.6 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1880,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 10.7 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1881,
+   "category": "subsystem_fault",
+   "severity": "warning",
+   "message": "TELEMETRY ANOMALY [coolant_loop] on Starter Lifter Mk-I (asm_starter_lifter_1) at sso_polar: Coolant Loop-A header pressure decaying (154.0 kPa, leak 32.0 kPa/tick) \u2014 switch coolant_loop=2 to isolate onto Loop-B"
+  },
+  {
+   "tick": 1882,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 8.5 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1886,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 8.5 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1891,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 9.6 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1892,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 8.8 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1894,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 9.1 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1897,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 7.7 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1901,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 7.6 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1903,
+   "category": "subsystem_fault",
+   "severity": "warning",
+   "message": "TELEMETRY ANOMALY [avionics_seu] on Starter Lifter Mk-I (asm_starter_lifter_1) at sso_polar: SRAM EDAC uncorrected SEU count elevated (8) \u2014 command edac_scrub in step_site before SEL trips"
+  },
+  {
+   "tick": 1905,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 10.1 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1911,
+   "category": "impact",
+   "severity": "info",
+   "message": "Conjunction avoided at sso_polar: Starter Lifter Mk-I (asm_starter_lifter_1) evaded 9.3 km/s pass (attitude dodge executed, 0% damage)"
+  },
+  {
+   "tick": 1912,
+   "category": "subsystem_fault",
+   "severity": "warning",
+   "message": "TELEMETRY ANOMALY [thermal_bus] on Starter Lifter Mk-I (asm_starter_lifter_1) at sso_polar: Thermal bus overheating at 362.6K (>395K triggers avionics meltdown) \u2014 engage active coolant_loop & throttle duty_cycle"
+  },
+  {
+   "tick": 1919,
+   "category": "subsystem_fault",
+   "severity": "warning",
+   "message": "TELEMETRY ANOMALY [cryo_ullage] on Starter Lifter Mk-I (asm_starter_lifter_1) at sso_polar: Cryogenic tank ullage self-pressurizing (315.0 kPa; relief vents >285 kPa) \u2014 raise cryocooler_kw for Carnot ZBO"
+  },
+  {
+   "tick": 1920,
+   "category": "impact",
+   "severity": "warning",
+   "message": "Hypervelocity debris strike at sso_polar: unautonomous/unpowered Starter Lifter Mk-I (asm_starter_lifter_1) hit at 11.0 km/s \u00b7 health 29%, +3.3t shrapnel"
+  },
+  {
+   "tick": 1921,
+   "category": "impact",
+   "severity": "warning",
+   "message": "Hypervelocity debris strike at sso_polar: unautonomous/unpowered Starter Lifter Mk-I (asm_starter_lifter_1) hit at 11.7 km/s \u00b7 health 15%, +3.0t shrapnel"
+  },
+  {
+   "tick": 1925,
+   "category": "impact",
+   "severity": "alert",
+   "message": "KESSLER ORBITAL COLLISION at sso_polar: uncontrolled Starter Lifter Mk-I (asm_starter_lifter_1) shattered at 10.6 km/s (772 GJ) \u00b7 +13.9t orbital debris, +3.7t salvage scattered"
+  }
+ ],
+ "receipts": [
+  {
+   "tick": 1846,
+   "ok": true,
+   "summary": "bought 414.10t lox at earth_saxavord for $56486 ($136/t)"
+  },
+  {
+   "tick": 1846,
+   "ok": true,
+   "summary": "bought 90.20t lch4 at earth_saxavord for $27714 ($307/t)"
+  },
+  {
+   "tick": 1846,
+   "ok": true,
+   "summary": "bought 15.70t lh2 at earth_saxavord for $8918 ($568/t)"
+  },
+  {
+   "tick": 1847,
+   "ok": true,
+   "summary": "refueled asm_starter_lifter_1 at earth_saxavord: onboard now 520.00t total (LOX 414.1, LH2 15.7, LCH4 90.2, RP1 0.0, Xe 0.0) / 520.0t cap"
+  },
+  {
+   "tick": 1849,
+   "ok": false,
+   "summary": "insufficient lh2 at 'earth_saxavord': need 0.03t, have 0.00t"
+  },
+  {
+   "tick": 1873,
+   "ok": false,
+   "summary": "insufficient lh2 at 'earth_saxavord': need 0.03t, have 0.00t"
+  },
+  {
+   "tick": 1874,
+   "ok": true,
+   "summary": "bought 1.00t lh2 at earth_saxavord for $569 ($569/t)"
+  },
+  {
+   "tick": 1875,
+   "ok": true,
+   "summary": "ORBIT ACHIEVED (flt-38202): Orbit achieved at T+507.0s: 165.0 x 180.2 km (Max-Q 40.3 kPa, peak 5.2g, \u0394v 9508 m/s) | az=-15.7\u00b0, inc=97.6\u00b0->97.6\u00b0 (plane-change \u0394v=3 m/s, 0.01t) | payload 0.0t, fuel rem 25.5t"
+  },
+  {
+   "tick": 1911,
+   "ok": true,
+   "summary": "compiled & uploaded Edge Site Autonomy 'bnl-guardian-v1' (edge-38254)"
+  },
+  {
+   "tick": 1912,
+   "ok": true,
+   "summary": "bound Edge Site Autonomy 'bnl-guardian-v1' (edge-38254) to asm_starter_lifter_1 (0-lag local control active)"
+  },
+  {
+   "tick": 1929,
+   "ok": true,
+   "summary": "compiled & uploaded Edge Site Autonomy 'bnl-guardian-v2' (edge-38262)"
+  },
+  {
+   "tick": 1930,
+   "ok": false,
+   "summary": "unknown assembly 'asm_starter_lifter_1'"
+  }
+ ]
+}
