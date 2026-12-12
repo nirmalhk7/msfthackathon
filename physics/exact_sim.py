@@ -297,6 +297,9 @@ class Flight:
                 self.events.append("T+%.1fs MECO & Stage %d separation at %.1f km (v=%.0f m/s, fuel left=%.1ft)"
                                    % (self.t, self.stage + 1, (self.r - R_EARTH) / 1000.0,
                                       math.hypot(self.vr, self.vt), self.fuel[self.stage]))
+                # state handed to a booster-recovery program (see physics/booster_sim.py)
+                self.sep_state = dict(t=self.t, r=self.r, th=self.th, vr=self.vr, vt=self.vt,
+                                      fuel_t=self.fuel[self.stage], v_rot=self.v_rot, elev=self.elev)
                 self.stage += 1
             self.pitch, self.throttle = pitch, throttle
             f, mdot, _ = self.engine(throttle, cmd.get("active_engines"))
@@ -364,7 +367,7 @@ class Flight:
                 "propellant_remaining_t": left, "propellant_used_t": total - left,
                 "peak_q_pa": self.peak["q"], "peak_g_load": self.peak["g"], "peak_heat_wm2": self.peak["heat"],
                 "peak_mach": self.peak["mach"], "delta_v_expended_ms": self.dv, "events": self.events,
-                "telemetry": self.rows, "warnings": self.warnings,
+                "telemetry": self.rows, "warnings": self.warnings, "booster_state": getattr(self, "sep_state", None),
                 # teammate checker contract (physics/check_sim.py)
                 "apo_km": apo / 1000.0, "peri_km": peri / 1000.0, "trace": self.rows}
 
