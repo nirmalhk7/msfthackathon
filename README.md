@@ -4,6 +4,34 @@ See the [team playbooks and offline rehearsals](PLAYBOOKS.md) for competition pr
 
 **New to the game?** Start with [how the Space Race environment works](docs/ENVIRONMENT.md): diagrams of their server, our app, every API call, and how an order's result comes back to us. Picking up the work? Read the [handoff](HANDOFF.md) first.
 
+## The Strategist page
+
+**Live page:** https://bnl-swarm.lemonrock-9b39ea15.westus3.azurecontainerapps.io
+
+This is where our agent swarm reports and where the owner answers it. It shows:
+
+- our power income, cash, debt and net value, plus market supply and product margins
+- a trend chart, a view (pursue, watch or avoid) and a next step for each of our ten industries
+- the Strategist's latest message, the satellite designs it tested, and any launch plan
+
+The charts update by themselves every 5 seconds. After signing in with the owner key, the owner can message the Strategist,
+reject a plan, pause new plans or stop a running one.
+
+**Access:** the page opens only from the venue network. Anyone there can read it; the controls need the owner key, which is
+never stored in this repository. From anywhere else, run it on your own machine:
+
+```bash
+uv venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python -m swarm feeds      # terminal 1: collects the public market data
+SWARM_OWNER_KEY=choose-one .venv/bin/python -m swarm console      # terminal 2: http://127.0.0.1:8080
+```
+
+That copy has its own database. It shows live market data and the saved history, but not the live page's messages, and its
+buttons do not control the live swarm. How the swarm works, its safety rules and how to deploy it are in
+[`swarm/README.md`](swarm/README.md).
+
+## About this repository
+
 A starter repository for teams participating in the [Systems of Intelligence hackathon](https://mntnview-hack.durableintel.com/). Use this template to give your team a shared workspace for collaboration, code, infrastructure, and project documentation.
 
 Select **Use this template** on GitHub to create your team's repository, then invite your teammates as collaborators. GitHub repository access is separate from the Azure access configured below.

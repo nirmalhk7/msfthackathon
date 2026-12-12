@@ -2,7 +2,8 @@
 
 Four Claude agents (Claude Agent SDK) scout, plan, design and test. They share tables in one SQLite database and have no
 shell, file, web or game access. Plain code does the arithmetic, decides pass or fail, and is the only thing that can
-send game actions. Tommy makes every decision on the owner page. Discord is not used.
+send game actions. The owner steers it from the Strategist page, described in the
+[main README](../README.md#the-strategist-page).
 
 The Scout reports on ten industries every round: rockets, satellites, gas, pharma, ground rental, telecom, space
 logistics, semiconductor, refinery and rare earth (asteroid mining). `swarm/industries.py` works out the figures from free
@@ -33,14 +34,24 @@ SWARM_OWNER_KEY=choose-one .venv/bin/python -m swarm console   # http://127.0.0.
 On a laptop with Claude Code signed in, the agents use that sign-in. Anywhere else set `ANTHROPIC_API_KEY`.
 `docker compose up --build` runs all roles.
 
-The page charts our money and one or two trends per industry. `swarm/history.json` holds the past up to the last export,
-because a new deployment starts with an empty database; `feeds` adds sector prices every 5 seconds and the rest every 30. The open page refreshes
-its charts every 5 seconds from `/live`. Medicine, chip and refined
-metal prices before the export are worked out from their sector price, which they follow in a fixed ratio.
+## The page's data
+
+Every trend gets a new point every 5 seconds. What changes that often differs:
+
+| What | New value |
+|---|---|
+| Our cash, debt and power income; power and computing prices; market supply | every 5 seconds |
+| Everything else, including net value | every 30 seconds |
+
+The open page refreshes its charts every 5 seconds from `/live`. The charts grow for as long as the swarm runs. A new
+deployment or restart empties the database; the charts then start again from `swarm/history.json`, a saved export, so any
+points after that export are lost. Medicine, chip and refined metal prices in the export are worked out from their sector
+price, which they follow in a fixed ratio.
 
 ## Rules enforced by code
 
-- A plan runs only with an approval made with the owner key, for that exact action list (digest), within 30 minutes.
+- A plan runs only with the owner's approval for that exact action list (digest), within 30 minutes. The approval is a
+  click on the page, or the standing approval below.
 - Only a design that passed every check can be proposed. The Scout and Strategist must cover all ten industries.
 - `SWARM_LIVE` is off by default: the Executor then previews and sends nothing.
 - `SWARM_AUTO_APPROVE=1` is the owner's standing approval: the Executor runs a plan that passed every test without a
