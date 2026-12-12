@@ -1,0 +1,150 @@
+{
+ "tick": 789,
+ "sim_hours": 6816.96,
+ "nodes": {
+  "geo_ring": {
+   "elements": {
+    "a": 42164.0,
+    "arg_periapsis_deg": 0.0,
+    "e": 0.0002,
+    "inc_deg": 0.2,
+    "lat_deg": null,
+    "lon_asc_node_deg": 0.0,
+    "lon_deg": null,
+    "mean_anomaly_0_deg": 65.0,
+    "parent": "earth",
+    "period_hours": 23.934
+   },
+   "pos_km": [
+    141625388.051829,
+    68.2469306848432,
+    -47423904.53353585
+   ],
+   "vel_kms": [
+    -0.0738108055055069,
+    0.010731641940926882,
+    -3.074376465460923
+   ]
+  },
+  "leo_return": {
+   "elements": {
+    "a": 6778.0,
+    "arg_periapsis_deg": 40.0,
+    "e": 0.0006,
+    "inc_deg": 51.64,
+    "lat_deg": null,
+    "lon_asc_node_deg": 112.0,
+    "lon_deg": null,
+    "mean_anomaly_0_deg": 180.0,
+    "parent": "earth",
+    "period_hours": 1.544
+   },
+   "pos_km": [
+    141587290.86789823,
+    -5242.831289007864,
+    -47424091.335265614
+   ],
+   "vel_kms": [
+    -2.6054654126201138,
+    -0.3557245098325845,
+    -7.2003140261934035
+   ]
+  },
+  "leo_freeflyer": {
+   "elements": {
+    "a": 6938.0,
+    "arg_periapsis_deg": 20.0,
+    "e": 0.0012,
+    "inc_deg": 28.5,
+    "lat_deg": null,
+    "lon_asc_node_deg": 148.0,
+    "lon_deg": null,
+    "mean_anomaly_0_deg": 95.0,
+    "parent": "earth",
+    "period_hours": 1.598
+   },
+   "pos_km": [
+    141580097.2402092,
+    3373.6090514968637,
+    -47417673.07665547
+   ],
+   "vel_kms": [
+    6.475231280958357,
+    -0.046381683938492735,
+    3.945442924978861
+   ]
+  },
+  "leo_equatorial": {
+   "elements": {
+    "a": 6778.0,
+    "arg_periapsis_deg": 0.0,
+    "e": 0.0004,
+    "inc_deg": 2.5,
+    "lat_deg": null,
+    "lon_asc_node_deg": 18.0,
+    "lon_deg": null,
+    "mean_anomaly_0_deg": 35.0,
+    "parent": "earth",
+    "period_hours": 1.544
+   },
+   "pos_km": [
+    141582107.2749993,
+    357.23612110711844,
+    -47429567.63628696
+   ],
+   "vel_kms": [
+    -7.560129268955443,
+    0.048551241016783986,
+    1.2872023496708376
+   ]
+  },
+  "sso_polar": {
+   "elements": {
+    "a": 6998.0,
+    "arg_periapsis_deg": 90.0,
+    "e": 0.0008,
+    "inc_deg": 97.6,
+    "lat_deg": null,
+    "lon_asc_node_deg": 78.0,
+    "lon_deg": null,
+    "mean_anomaly_0_deg": 110.0,
+    "parent": "earth",
+    "period_hours": 1.618
+   },
+   "pos_km": [
+    141582403.76106986,
+    -6870.589221750914,
+    -47423387.336155
+   ],
+   "vel_kms": [
+    1.6094499255915022,
+    0.33021532507437584,
+    -7.359949052636563
+   ]
+  },
+  "meo_ring": {
+   "elements": {
+    "a": 26578.0,
+    "arg_periapsis_deg": 15.0,
+    "e": 0.001,
+    "inc_deg": 55.0,
+    "lat_deg": null,
+    "lon_asc_node_deg": 45.0,
+    "lon_deg": null,
+    "mean_anomaly_0_deg": 210.0,
+    "parent": "earth",
+    "period_hours": 11.967
+   },
+   "pos_km": [
+    141569996.87266827,
+    21628.70310879242,
+    -47430998.37859798
+   ],
+   "vel_kms": [
+    -2.4999545213561385,
+    -0.43096159535884215,
+    2.9267112231413717
+   ]
+  }
+ }
+}
