@@ -26,9 +26,11 @@ import time
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import policy  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from physics.ascent_sim import simulate  # noqa: E402
 DB = os.path.join(ROOT, "data", "recorder.sqlite")
 STATE = os.path.join(ROOT, "data", "first_launch_state.json")
 LOG = os.path.join(ROOT, "data", "first_launch.log")
@@ -37,9 +39,19 @@ ASSEMBLY = "asm_starter_lifter_1"   # --assembly overrides (second rocket)
 KEY_SUFFIX = "1"
 DEST = "sso_polar"
 AZIMUTH = -15.7
-PROGRAM_NAME = "bnl-ascent-v2"
+PROGRAM_NAME = "bnl-ascent-v3"   # v2 (gnc-38042) crashes on server v18.3: no body_mu_m3_s2 sensor
+GUARDIAN_NAME = "bnl-guardian-v3"
+SAT_MASS_T = 9.8
+KIT = None            # --kit: label of a packed satellite carried in kits: [...]
+GUARDIAN = None       # --guardian: edge-* site program bound to the satellite and the spent stage
+ROCKET_BP = "bp_starter_lifter_mk1"
+SAT_BP = "bp-38959"   # bnl-powersat-1tx: frame + transmitter + battery + radiator, 9.8 t, $127k
+SAT_BUILD_USD = 127000 * 1.08   # insured kit build; control/mission.py sets these from control/designs.py
+MAX_BUILD_SPEND = 360000.0   # rocket ~$215k + satellite ~$137k with insurance
 # full tanks for the Starter Lifter Mk-I (S1 methalox 410 t + S2 hydrolox 110 t)
-FUEL = {"lox": 414.1, "lch4": 90.2, "lh2": 15.7}
+FUEL = {"lox": 414.1, "lch4": 90.2, "lh2": 16.7}   # 15.7 fills the tank; +1 t spare for pad boil-off
+# (first launch was rejected twice: "insufficient lh2 ... need 0.03t")
+TANK = {"lox": 414.1, "lch4": 90.2, "lh2": 15.7}   # what refuel_assembly loads (520 t)
 
 # GO gates
 # Defaults; data/gates.json (written by the agent loop) may change them inside HARD bounds.
@@ -102,8 +114,17 @@ def http(method, path, body=None, auth=True):
         return r.status, json.loads(r.read().decode() or "null")
 
 
+GUARD = None   # set by control/mission.py: callable(actions) that raises PolicyBlock on drift
+
+
 def post_actions(actions, key):
     """Enqueue a batch. Safe to retry: the idempotency key dedupes."""
+    policy.check_actions(actions)   # raises PolicyBlock; nothing is sent
+    if any(policy.is_commit(a) for a in actions):
+        if GUARD is None:
+            raise policy.PolicyBlock("money-committing action %s without a drift guard"
+                                     % [a["kind"] for a in actions if policy.is_commit(a)])
+        GUARD(actions)              # rule 6: conditions still match the approved decision
     body = {"actions": actions, "idempotency_key": key}
     for wait in (0.35, 0.8, 1.6, None):
         try:
@@ -163,6 +184,11 @@ def wait_receipts(after_seq, matchers, timeout=40):
         for seq, kind, d in packets_after(after_seq, ["action_receipt"]):
             summ = (d.get("summary") or "").lower()
             if d.get("ok") is False:
+                # teammates' tools post on the same company: only our own failures stop us
+                ours = [ASSEMBLY.lower(), "insufficient", "launch", "refuel", "weather", "scrub"] + \
+                       [w for ws in matchers for w in ws]
+                if not any(w in summ for w in ours):
+                    continue
                 log("receipt_failed", seq=seq, receipt=d)
                 raise SystemExit(3)
             for i, words in enumerate(matchers):
@@ -185,18 +211,28 @@ def my_assembly(pulse):
 
 # ---------------------------------------------------------------- prep
 
-def prep(st):
+def upload(st):
+    """Free: compile and upload the ascent program and the caretaker. No assembly needed."""
     src = open(os.path.join(ROOT, "flight", "ascent.py")).read()
-    first = os.path.join(ROOT, "data", "first_launch_state.json")
-    if not st.get("program_id") and STATE != first and os.path.exists(first):
-        st["program_id"] = json.load(open(first)).get("program_id")   # reuse the uploaded gnc-*
     if not st.get("program_id"):
+        policy.check_flight_program(src, SAT_MASS_T if KIT else 0.0, az=AZIMUTH, dest=DEST)
         s0 = max_seq()
         post_actions([{"kind": "upload_flight_software", "name": PROGRAM_NAME, "phase": "ascent",
-                       "source": src}], "bnl-first-%s-upload" % PROGRAM_NAME)
-        r = wait_receipts(s0, [["gnc-"]])[0]
-        st["program_id"] = r.get("created_id")
+                       "source": src}], "bnl-upload-%s-%s" % (PROGRAM_NAME, KEY_SUFFIX))
+        st["program_id"] = wait_receipts(s0, [["gnc-"]])[0].get("created_id")
         save_state(st)
+    if KIT and not st.get("guardian_id"):
+        s0 = max_seq()
+        post_actions([{"kind": "upload_site_autonomy", "name": GUARDIAN_NAME,
+                       "source": open(os.path.join(ROOT, "flight", "guardian.py")).read()}],
+                     "bnl-upload-%s-%s" % (GUARDIAN_NAME, KEY_SUFFIX))
+        st["guardian_id"] = wait_receipts(s0, [["edge-"]])[0].get("created_id")
+        save_state(st)
+    log("uploaded", program_id=st["program_id"], guardian_id=st.get("guardian_id"))
+
+
+def prep(st):
+    upload(st)
     if not st.get("bound"):
         s0 = max_seq()
         post_actions([{"kind": "bind_flight_software", "assembly_id": ASSEMBLY, "phase": "ascent",
@@ -288,9 +324,10 @@ def fuel_cost_estimate():
 def buy_fuel(st):
     p = latest_pulse()
     cost = fuel_cost_estimate()
-    if cost is None or cost > MAX_FUEL_SPEND or (p.get("cash") or 0) - cost < MIN_CASH_AFTER:
+    if cost is None:
         log("spend_blocked", estimate=cost, cash=p.get("cash"))
-        raise SystemExit(5)
+        raise SystemExit(2)
+    policy.check_spend(cost, "fuel", p.get("cash"))
     s0 = max_seq()
     acts = [{"kind": "spot_trade", "node_id": "earth_saxavord", "commodity": k, "delta_tonnes": t}
             for k, t in FUEL.items()]
@@ -304,9 +341,9 @@ def buy_fuel(st):
 def refuel(st):
     s0 = max_seq()
     act = {"kind": "refuel_assembly", "assembly_id": ASSEMBLY}
-    act.update({k + "_tonnes": t for k, t in FUEL.items()})
+    act.update({k + "_tonnes": t for k, t in TANK.items()})   # tank capacity, not the spare
     post_actions([act], "bnl-first-launch-refuel-" + KEY_SUFFIX)
-    wait_receipts(s0, [["asm_starter_lifter_1"]])
+    wait_receipts(s0, [["refuel"]])   # "refueled <assembly> ... 520.00t"
     st["refueled"] = True
     save_state(st)
 
@@ -317,6 +354,8 @@ def launch(st):
         s0 = max_seq()
         act = {"kind": "launch_transit", "assembly_id": ASSEMBLY, "destination_node": DEST,
                "launch_azimuth_deg": AZIMUTH}
+        if KIT:
+            act["kits"] = [st.get("kit_id") or KIT]
         post_actions([act], "bnl-first-launch-go-%s-%d" % (KEY_SUFFIX, attempt + 2))
         try:
             r = wait_receipts(s0, [["orbit"]], timeout=60)[0]  # success summary: "ORBIT ACHIEVED (flt-...)"
@@ -339,6 +378,109 @@ def launch(st):
     st["launch_receipt"] = r
     st["launch_seq"] = s0
     save_state(st)
+    if KIT:
+        deploy(st)
+
+
+def first_receipt(after_seq, words, timeout=40):
+    """First receipt after our post that mentions one of `words` (ok or failed). Teammates'
+    tools post on the same company, so unrelated receipts are interleaved and must be skipped
+    (the kit build first matched someone's "published service listing")."""
+    words = [w.lower() for w in words if w]
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for seq, _, d in packets_after(after_seq, ["action_receipt"]):
+            if any(w in (d.get("summary") or "").lower() for w in words):
+                log("receipt_ok" if d.get("ok") else "receipt_failed", seq=seq, receipt=d)
+                return d
+        time.sleep(1.0)
+    return {}
+
+
+def bind_guardian(assembly_id, tag, tries=5):
+    for n in range(tries):
+        s0 = max_seq()
+        post_actions([{"kind": "bind_site_autonomy", "assembly_id": assembly_id, "program_id": GUARDIAN}],
+                     "bnl-guard-%s-%s-%d" % (tag, KEY_SUFFIX, n))
+        if first_receipt(s0, [assembly_id, "autonomy", "unknown assembly"], timeout=8).get("ok"):
+            return True
+        time.sleep(2.5)   # e.g. "unknown assembly" for a tick after deploy
+    return False
+
+
+def deploy(st):
+    """Right after orbit: unpack the satellite, bind the caretaker to it, then to the spent stage.
+    Order matters: the orbit sim loses an unprogrammed satellite in ~9-12 ticks; the stage is
+    second and a failure there never blocks the satellite."""
+    if not st.get("satellite_id"):
+        s0 = st.get("deploy_seq") or max_seq()
+        st["deploy_seq"] = s0
+        save_state(st)
+        post_actions([{"kind": "deploy_kit", "kit_id": st.get("kit_id") or KIT, "label": KIT}],
+                     "bnl-deploy-%s" % KIT)
+        r = first_receipt(s0, [KIT, st.get("kit_id"), "deploy", "unpack", "kit"])
+        if not r.get("ok"):
+            raise SystemExit("deploy_kit failed: %s" % r.get("summary"))
+        sat = r.get("created_id")
+        if not sat:   # fall back to the newest assembly at the node that is not the rocket
+            time.sleep(2.5)
+            others = [a["assembly_id"] for a in latest_pulse().get("assemblies") or []
+                      if a.get("node_id") == DEST and a["assembly_id"] != ASSEMBLY]
+            sat = others[-1] if others else KIT
+        st["satellite_id"] = sat
+        save_state(st)
+    if GUARDIAN and not st.get("satellite_bound"):
+        st["satellite_bound"] = bind_guardian(st["satellite_id"], "sat")
+        save_state(st)
+    if GUARDIAN and not st.get("stage_bound"):
+        st["stage_bound"] = bind_guardian(ASSEMBLY, "stage", tries=2)
+        save_state(st)
+    log("deployed", satellite_id=st["satellite_id"], satellite_bound=st.get("satellite_bound"),
+        stage_bound=st.get("stage_bound"), guardian=GUARDIAN)
+
+
+def monitor(st, ticks=20):
+    """Free: log the satellite's vitals and income from the stream for a while."""
+    seen = None
+    n = 0
+    while n < ticks:
+        p = latest_pulse()
+        if p.get("tick") != seen:
+            seen = p.get("tick")
+            n += 1
+            sat = next((a for a in p.get("assemblies") or [] if a["assembly_id"] == st.get("satellite_id")), {})
+            row = {"tick": seen, "beamed_usd": p.get("beamed_power_revenue_usd"), "cash": p.get("cash")}
+            row.update({k: sat.get(k) for k in ("health", "battery_kwh", "bus_temp_k", "power_ratio", "has_fault")})
+            log("satellite", **row)
+            st["last_vitals"] = row
+            save_state(st)
+        time.sleep(1.0)
+
+
+def build_one(st, what, action, usd):
+    """One insured cash build. The receipt seq is journaled first so a rerun re-reads it."""
+    if st.get(what + "_id"):
+        return
+    policy.check_spend(usd, "build", latest_pulse().get("cash"))
+    s0 = st.get(what + "_seq") or max_seq()
+    st[what + "_seq"] = s0
+    save_state(st)
+    post_actions([action], "bnl-build-%s-%s" % (what, KEY_SUFFIX))   # server dedups a rerun
+    r = first_receipt(s0, [action["label"]], timeout=60)
+    if not r.get("ok"):
+        raise SystemExit("build %s failed: %s" % (what, r.get("summary") or "no receipt"))
+    st[what + "_id"] = r.get("created_id") or action["label"]
+    st[what + "_receipt"] = r.get("summary")
+    save_state(st)
+
+
+def build(st):
+    """Satellite kit first (if it fails nothing else is spent), then the rocket. Both insured."""
+    build_one(st, "kit", {"kind": "build_assembly", "blueprint_id": SAT_BP, "node_id": "earth_saxavord",
+                          "label": KIT, "packed": True, "insured": True}, SAT_BUILD_USD)
+    build_one(st, "rocket", {"kind": "build_assembly", "blueprint_id": ROCKET_BP, "node_id": "earth_saxavord",
+                             "label": "bnl-lifter-%s" % KEY_SUFFIX, "insured": True}, 199089 * 1.08)
+    log("built", kit=st["kit_id"], rocket=st["rocket_id"])
 
 
 def await_playback(st, timeout=1200):
@@ -357,15 +499,16 @@ def await_playback(st, timeout=1200):
 
 
 def sim_gate(wind):
-    """Fly flight/ascent.py in the local twin (matches the real test stand, see physics/check_sim.py)."""
-    script = os.path.join(ROOT, "flight", "ascent.py")
-    bad = []
-    for seed in [None] + list(range(SIM_SEEDS)):
-        r = simulate(script, AZIMUTH, wind, seed)
-        if r["outcome"] != "success" or r["propellant_remaining_t"] < MIN_SIM_FUEL_T:
-            bad.append({"seed": seed, "outcome": r["outcome"], "fuel_t": round(r["propellant_remaining_t"], 1)})
-    log("sim_gate", wind=round(wind, 1), runs=SIM_SEEDS + 1, failures=bad)
-    return not bad
+    """Fly flight/ascent.py in the exact twin at the live wind, with the payload on board."""
+    src = open(os.path.join(ROOT, "flight", "ascent.py")).read()
+    try:
+        least = policy.check_flight_program(src, SAT_MASS_T if KIT else 0.0, shears=(wind,),
+                                            min_fuel_t=MIN_SIM_FUEL_T, az=AZIMUTH, dest=DEST)
+    except policy.PolicyBlock as e:
+        log("sim_gate", wind=round(wind, 1), blocked=str(e))
+        return False
+    log("sim_gate", wind=round(wind, 1), least_fuel_t=round(least, 1))
+    return True
 
 
 def watch(st, dry):
@@ -401,19 +544,27 @@ def watch(st, dry):
 
 
 def main():
-    global ASSEMBLY, STATE, KEY_SUFFIX
+    global ASSEMBLY, STATE, KEY_SUFFIX, KIT, GUARDIAN
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["prep", "watch", "status"])
+    ap.add_argument("cmd", choices=["prep", "watch", "status", "build"])
+    ap.add_argument("--kit", help="label of the packed satellite to carry and deploy")
+    ap.add_argument("--guardian", help="edge-* program bound to the satellite and spent stage after orbit")
+    ap.add_argument("--spend", action="store_true", help="required for build: spends ~$352k")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--assembly", default=ASSEMBLY)
     a = ap.parse_args()
     if a.assembly != ASSEMBLY:
         ASSEMBLY, KEY_SUFFIX = a.assembly, a.assembly
         STATE = os.path.join(ROOT, "data", "launch_state_%s.json" % a.assembly)
+    KIT, GUARDIAN = a.kit, a.guardian
     st = load_state()
     if a.cmd == "status":
         ok, reasons, info = go_check(st)
         print(json.dumps({"go": ok, "reasons": reasons, "info": info, "state": st}, indent=1))
+    elif a.cmd == "build":
+        if not (a.spend and KIT):
+            raise SystemExit("build needs --kit LABEL and --spend")
+        build(st)
     elif a.cmd == "prep":
         prep(st)
     else:

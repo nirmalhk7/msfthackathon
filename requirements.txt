@@ -2,3 +2,4 @@ websockets>=13
 pytest>=8
 httpx>=0.27
 claude-agent-sdk>=0.2.193
+anthropic>=2.20
