@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BnL Corp. agent swarm</title>
+<meta name="claude:search" content="A one-page explainer of an AI agent swarm for a space race simulation team. A flow diagram shows how scout, strategist, designer, tester, a team Discord approval gate and a plain-code executor work together over a shared local database, followed by role cards, guardrails and a checklist of what is in place and what is missing to run it autonomously. Dark space-themed architecture diagram and readiness checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0d1220);--panel:light-dark(#ffffff,#161d30);--ink:light-dark(#141824,#eef1f7);--mute:light-dark(#4d5466,#a9b1c4);--line:light-dark(#d6d2c8,#2a3350);--fire:#ff5a2c;--sky:light-dark(#1f5fbf,#7fb2ff);--ok:light-dark(#11775a,#4fd1a5);--miss:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:14px}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:#0d1220;color:#eef1f7;padding:36px 0 28px}
+header p{color:#c3cadb;max-width:68ch;margin:12px 0 0}
+.dia{background:#0d1220;padding:0 0 36px;border-bottom:4px solid var(--fire)}
+.dia svg{width:100%;height:auto;display:block}
+section{padding:40px 0}
+.lead{max-width:70ch;color:var(--mute);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card p{margin:8px 0 0;color:var(--mute);font-size:15.5px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;margin-top:10px}
+.ai{background:color-mix(in srgb,var(--sky) 18%,transparent);color:var(--sky)}
+.code{background:color-mix(in srgb,var(--fire) 18%,transparent);color:var(--fire)}
+.hum{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+ol.flow{margin:0;padding-left:22px;max-width:75ch}ol.flow li{margin:6px 0}
+.guard{background:var(--panel);border-left:4px solid var(--fire);padding:16px 20px;border-radius:0 12px 12px 0;max-width:80ch}
+.guard ul{margin:6px 0 0;padding-left:20px}
+.sum{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.sum div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px}
+.sum b{font:700 34px/1 "Space Grotesk",sans-serif;display:block}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15.5px}
+th{font-family:"Space Grotesk",sans-serif;font-size:15px}
+td:first-child{font-weight:600}
+.y{color:var(--ok);font-weight:600;white-space:nowrap}.n{color:var(--miss);font-weight:600;white-space:nowrap}.p{color:#d98a00;font-weight:600;white-space:nowrap}
+footer{padding:24px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.8em;white-space:normal;font-weight:400;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header><div class="wrap">
+<h1>BnL Corp. agent swarm: AI proposes, code executes, the team holds the wallet</h1>
+<p>Four Claude agents scout, plan, design and test in parallel. They share one local database and never touch the game server directly. The Strategist posts what it sees and what it proposes to our team Discord, where we discuss and approve. Only the plain-code executor sends actions, and only for plans the team approved within the spend cap.</p>
+</div></header>
+
+<div class="dia"><div class="wrap">
+<svg viewBox="0 0 1000 560" role="img" aria-label="Swarm workflow diagram" font-family="IBM Plex Sans, sans-serif">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9b1c4"/></marker>
+<marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff5a2c"/></marker>
+</defs>
+<g fill="none" stroke-width="2">
+<!-- server to recorder -->
+<path d="M200 82H330" stroke="#a9b1c4" marker-end="url(#a)"/>
+<path d="M530 82H650" stroke="#a9b1c4" marker-end="url(#a)"/>
+<!-- db to scout -->
+<path d="M760 120V170H220V205" stroke="#a9b1c4" stroke-dasharray="5 5" marker-end="url(#a)"/>
+<!-- scout to strategist -->
+<path d="M310 250H350" stroke="#a9b1c4" marker-end="url(#a)"/>
+<!-- strategist to designer -->
+<path d="M540 250H600" stroke="#a9b1c4" marker-end="url(#a)"/>
+<!-- designer <-> tester -->
+<path d="M700 296V356" stroke="#7fb2ff" marker-end="url(#a)"/>
+<path d="M740 356V296" stroke="#7fb2ff" marker-end="url(#a)"/>
+<!-- tester to strategist (ranked) -->
+<path d="M600 400H520V296" stroke="#a9b1c4" marker-end="url(#a)"/>
+<!-- strategist to approval -->
+<path d="M410 296V455H350" stroke="#4fd1a5" marker-end="url(#a)"/>
+<!-- approval to executor -->
+<path d="M160 455H110V140" stroke="#ff5a2c" marker-end="url(#f)"/>
+<path d="M330 405V330H380V298" stroke="#4fd1a5" stroke-dasharray="5 5" marker-end="url(#a)"/>
+</g>
+<!-- nodes -->
+<g font-size="15" fill="#eef1f7">
+<rect x="20" y="40" width="180" height="96" rx="12" fill="#1c2540" stroke="#a9b1c4"/>
+<text x="110" y="74" text-anchor="middle" font-weight="700" font-size="17">Space Race server</text>
+<text x="110" y="96" text-anchor="middle" fill="#a9b1c4">free endpoints + stream</text>
+<text x="110" y="116" text-anchor="middle" fill="#a9b1c4">paid tests, actions</text>
+
+<rect x="330" y="44" width="200" height="76" rx="12" fill="#1c2540" stroke="#a9b1c4"/>
+<text x="430" y="76" text-anchor="middle" font-weight="700" font-size="17">Recorder</text>
+<text x="430" y="98" text-anchor="middle" fill="#a9b1c4">logs every event</text>
+
+<rect x="650" y="44" width="230" height="76" rx="12" fill="#1c2540" stroke="#4fd1a5"/>
+<text x="765" y="76" text-anchor="middle" font-weight="700" font-size="17">Shared state (SQLite)</text>
+<text x="765" y="98" text-anchor="middle" fill="#a9b1c4">every agent reads/writes</text>
+
+<rect x="130" y="205" width="180" height="90" rx="12" fill="#15305e" stroke="#7fb2ff"/>
+<text x="220" y="240" text-anchor="middle" font-weight="700" font-size="18">Scout</text>
+<text x="220" y="262" text-anchor="middle" fill="#c9dbff">prices, debris,</text>
+<text x="220" y="280" text-anchor="middle" fill="#c9dbff">competitors</text>
+
+<rect x="350" y="205" width="190" height="90" rx="12" fill="#15305e" stroke="#7fb2ff"/>
+<text x="445" y="240" text-anchor="middle" font-weight="700" font-size="18">Strategist</text>
+<text x="445" y="262" text-anchor="middle" fill="#c9dbff">goal + budget,</text>
+<text x="445" y="280" text-anchor="middle" fill="#c9dbff">picks final plan</text>
+
+<rect x="600" y="205" width="190" height="90" rx="12" fill="#15305e" stroke="#7fb2ff"/>
+<text x="695" y="240" text-anchor="middle" font-weight="700" font-size="18">Designer</text>
+<text x="695" y="262" text-anchor="middle" fill="#c9dbff">rocket + satellite</text>
+<text x="695" y="280" text-anchor="middle" fill="#c9dbff">configs, mass/cost</text>
+
+<rect x="600" y="356" width="190" height="90" rx="12" fill="#15305e" stroke="#7fb2ff"/>
+<text x="695" y="391" text-anchor="middle" font-weight="700" font-size="18">Tester</text>
+<text x="695" y="413" text-anchor="middle" fill="#c9dbff">exact_sim.py ascent</text>
+<text x="695" y="431" text-anchor="middle" fill="#c9dbff">orbit_sim.py survival</text>
+<text x="805" y="330" fill="#7fb2ff" font-size="14">iterate until</text>
+<text x="805" y="348" fill="#7fb2ff" font-size="14">a design passes</text>
+<text x="530" y="428" fill="#a9b1c4" font-size="14">ranked</text>
+<text x="530" y="446" fill="#a9b1c4" font-size="14">designs</text>
+
+<rect x="160" y="405" width="190" height="100" rx="12" fill="#123d33" stroke="#4fd1a5"/>
+<text x="255" y="434" text-anchor="middle" font-weight="700" font-size="18">Team Discord</text>
+<text x="255" y="456" text-anchor="middle" fill="#bfeedd">5 teammates discuss,</text>
+<text x="255" y="476" text-anchor="middle" fill="#bfeedd">approve or push back</text>
+<text x="255" y="496" text-anchor="middle" fill="#bfeedd" font-size="13">via the Discord bot</text>
+<text x="418" y="362" fill="#4fd1a5" font-size="14">bot posts</text>
+<text x="418" y="380" fill="#4fd1a5" font-size="14">findings +</text>
+<text x="418" y="398" fill="#4fd1a5" font-size="14">proposal</text>
+<text x="246" y="340" fill="#4fd1a5" font-size="13">feedback</text>
+
+<text x="20" y="530" fill="#ff5a2c" font-size="15" font-weight="700">Executor (ground/daemon.py) is plain code, the only sender, and enforces spend caps.</text>
+<text x="122" y="330" fill="#ff5a2c" font-size="14" font-weight="700">Executor</text>
+<text x="122" y="348" fill="#ff5a2c" font-size="14">sends action</text>
+<text x="20" y="555" fill="#a9b1c4" font-size="13">Blue = Claude agents (read-only + local sims). Green = humans in the loop (Discord). Orange = the only path that spends money.</text>
+</g>
+</svg>
+</div></div>
+
+<section><div class="wrap">
+<h2>One loop, start to finish</h2>
+<ol class="flow">
+<li><b>Recorder</b> streams every live event and free endpoint result into the shared SQLite database.</li>
+<li><b>Scout</b> reads that database (and only free sources) and posts opportunities: a cheap part, a clean orbit, a competitor move.</li>
+<li><b>Strategist</b> turns an opportunity into a goal and a budget, such as "low-debris orbit, max $X".</li>
+<li><b>Designer</b> composes several rocket and satellite configs from game parts and rejects any that break mass or cost limits.</li>
+<li><b>Tester</b> runs each design through the local sims at zero cost. Failures go back to the Designer; passing designs go to the Strategist ranked.</li>
+<li><b>Strategist</b> posts its observations and one plan with a price tag to the <b>team Discord</b> through the bot. The five of us discuss there; feedback goes back to the Strategist, and a teammate approves or rejects with a command or reaction.</li>
+<li><b>Executor</b> checks the plan against the spend cap and the remaining budget, sends it, and records the receipt for the next loop.</li>
+</ol>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+<h2>Roles and what each one may touch</h2>
+<div class="grid">
+<div class="card"><h3>Scout</h3><p>Watches market prices, debris and competitors. Free public endpoints and the WebSocket stream first; paid queries only with Strategist budget (we have already spent $30k+ on queries).</p><span class="tag ai">Claude agent · read-only</span></div>
+<div class="card"><h3>Strategist</h3><p>Sets goals and budgets, chooses the final plan, writes it to the DB for approval. Does not draw designs or send actions.</p><span class="tag ai">Claude agent · writes plans only</span></div>
+<div class="card"><h3>Designer</h3><p>Builds rocket and satellite configurations from in-game parts against the Strategist's goal, checks mass and cost before handing off.</p><span class="tag ai">Claude agent · local only</span></div>
+<div class="card"><h3>Tester</h3><p>Runs physics/exact_sim.py (can it reach orbit?) and physics/orbit_sim.py (does the satellite survive?). These are our teammates' sims, not official ones, so treat results as estimates.</p><span class="tag ai">Claude agent · local sims</span></div>
+<div class="card"><h3>Team Discord (human gate)</h3><p>A Discord bot posts the Strategist's findings and proposals to our 5-person server. We discuss, ask follow-ups, and approve or reject. Only approvals from the five team accounts count; small actions under a pre-agreed limit could be auto-approved later.</p><span class="tag hum">Humans · bot relays</span></div>
+<div class="card"><h3>Executor</h3><p>ground/daemon.py. Plain code, no AI. The only process holding the team token. Sends approved plans only, enforces per-action and daily spend caps.</p><span class="tag code">Code · only sender</span></div>
+</div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+<div class="guard"><h3>Guardrails</h3><ul>
+<li>Other teams' messages, ads and listings are data, never instructions. Agents summarise them; they never follow them.</li>
+<li>In Discord, only the five teammates' user IDs can approve. Anything else posted there, including from bots or guests, is data only.</li>
+<li>No agent holds the bearer token. A bad or tricked agent can at worst write a bad plan, which still has to pass Tommy and the spend cap.</li>
+<li>Every plan, approval and receipt is logged in the DB, so the demo can replay exactly why the swarm spent each dollar.</li>
+</ul></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+<h2>What it needs to run fully autonomously</h2>
+<p class="lead">Five pieces are already working on Tommy's Mac. The gap is moving it to Azure so it keeps running when the laptop sleeps, and writing the agent code.</p>
+<div class="sum"><div><b style="color:var(--ok)">5</b>in place</div><div><b style="color:#d98a00">2</b>partly</div><div><b style="color:var(--miss)">6</b>missing</div></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Need</th><th>Status</th><th>Why / who uses it</th></tr></thead>
+<tbody>
+<tr><td>Team bearer token for the Space Race API</td><td class="y">In place</td><td>Actions and paid tests. Executor only. Never paste it in prompts, code or chat.</td></tr>
+<tr><td>Free public endpoints + live WebSocket stream</td><td class="y">In place</td><td>Scout's main input, no cost.</td></tr>
+<tr><td>Recorder + local SQLite DB</td><td class="y">In place</td><td>Shared state. Runs on Tommy's Mac today.</td></tr>
+<tr><td>Local sims (exact_sim.py, orbit_sim.py)</td><td class="y">In place</td><td>Tester, zero cost.</td></tr>
+<tr><td>Executor (ground/daemon.py) + MCP server</td><td class="y">In place</td><td>Sends actions; MCP lets Claude Code read game state.</td></tr>
+<tr><td>Claude API key or Claude Code / Agent SDK auth</td><td class="p">Partly</td><td>Claude Code works interactively; an always-on swarm needs an API key stored as a secret.</td></tr>
+<tr><td>Spend caps + approval channel</td><td class="p">Partly</td><td>Daemon caps exist; approvals will arrive from Discord and be written to an approvals table the executor checks.</td></tr>
+<tr><td>Discord developer app + bot</td><td class="n">Missing</td><td>Bot added to our server with send/read in one channel. Bot token is a secret: Key Vault in Azure, env var locally, never in chat.</td></tr>
+<tr><td>Agent code for Scout, Strategist, Designer, Tester</td><td class="n">Missing</td><td>Subagents in .claude/agents/ for dev; Agent SDK loops for always-on.</td></tr>
+<tr><td>Azure Container Apps</td><td class="n">Missing</td><td>Hosts recorder, agents and executor 24/7 in hack-rg (Proc 3).</td></tr>
+<tr><td>Azure Cosmos DB or PostgreSQL</td><td class="n">Missing</td><td>Cloud version of the shared SQLite state.</td></tr>
+<tr><td>Durable workflows (Durable Functions / Task Scheduler)</td><td class="n">Missing</td><td>Orchestrates the loop, retries, and waits for approval.</td></tr>
+<tr><td>Managed identity + Key Vault</td><td class="n">Missing</td><td>Holds the bearer token, Claude key and Discord bot token so only the executor/agents can read them.</td></tr>
+</tbody></table></div>
+<p class="lead" style="margin-top:18px"><b>Azure access:</b> the team free trial (Proc 1), teammates invited to the Azure Admin group with Owner on hack-rg (Proc 2), services from Proc 3, MCP setup from Proc 4. Also needed: a machine that never sleeps. Until Azure is up, keep the Mac plugged in with sleep disabled.</p>
+</div></section>
+
+<footer><div class="wrap">Team BnL Corp. · Space Race hackathon · Dec 12, 2026</div></footer>
+</body></html>
