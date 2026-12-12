@@ -18,7 +18,9 @@ DESIGNS = {
     "twin": {"bp": None, "name": "bnl-powersat-2tx-rad", "frame": "frame_orbital",
              "modules": ["solar_power_transmitter", "solar_power_transmitter", "radiator"],
              "mass_t": 11.6, "parts_usd": 179000.0,
-             "note": "swarm plan #2: 2 x 420 kW transmitters; passed exact_sim + orbit_sim, never flown"},
+             "note": "swarm plan #2: 2 x 420 kW transmitters; passed exact_sim + orbit_sim, never flown", "earth_buildable": False,
+        # server, tick 4607: "requires Vacuum Orbital Shipyard assembly" (needs zero_g_semiconductors)
+        },
 }
 
 

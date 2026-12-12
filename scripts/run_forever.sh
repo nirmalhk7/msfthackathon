@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 echo $$ > data/run_forever.pid
 while true; do
   echo "$(date '+%F %T') starting autopilot"
-  caffeinate -i .venv/bin/python -u agents/autopilot.py --every 10
+  caffeinate -i .venv/bin/python -u agents/autopilot.py
   echo "$(date '+%F %T') autopilot exited ($?), restarting in 5 s"
   sleep 5
 done
