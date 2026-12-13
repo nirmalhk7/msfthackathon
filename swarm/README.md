@@ -25,10 +25,17 @@ feeds ──► Scout ──► Strategist ──► Designer ◄──► Teste
 
 ## Run it
 
+For the local dashboard, follow the [console walkthrough](../README.md#the-strategist-page).
+To collect fresh public market data while the game server is available, run
+`.venv/bin/python -m swarm feeds` in a second terminal. Set a private `SWARM_OWNER_KEY`
+before starting the console if you need owner controls. Keep the console on localhost.
+
+The following agent loop requires Claude access and can incur model charges.
+
 ```bash
 uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m swarm once      # one full loop, about 3 minutes; no game dollars
-SWARM_OWNER_KEY=choose-one .venv/bin/python -m swarm console   # http://127.0.0.1:8080
+.venv/bin/python -m swarm console   # http://127.0.0.1:8080
 ```
 
 On a laptop with Claude Code signed in, the agents use that sign-in. Anywhere else set `ANTHROPIC_API_KEY`.

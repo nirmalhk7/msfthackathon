@@ -183,7 +183,7 @@ schema exposes no merge or company deletion operation. Its cash, listings,
 failed solar satellite and unlaunched compute kit remain with that registration.
 Keep its ledger and credentials separate. Do not include its revenue in BnL's
 results. The BnL satellite ledger is `.cache/co-36910-satellites.sqlite`.
-See the [account reconciliation and draft organizer request](docs/satellite-accounts.md).
+See the [account reconciliation and draft organizer request](../satellite-accounts.md).
 
 ## BnL Refinery, Dec 12 2026, epoch 9
 

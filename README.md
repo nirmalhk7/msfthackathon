@@ -1,69 +1,72 @@
-# Systems of Intelligence Hackathon
+# BnL Mission Control
 
-See the [team playbooks and offline rehearsals](PLAYBOOKS.md) for competition preparation, evidence review and judging.
+A Python system for running a simulated space company. Our team built it for the Systems of Intelligence hackathon, where a launch could succeed and still lose money.
 
-**New to the game?** Start with [how the Space Race environment works](docs/ENVIRONMENT.md): diagrams of their server, our app, every API call, and how an order's result comes back to us. Picking up the work? Read the [handoff](HANDOFF.md) first.
+[Watch the demo](demo-film/BnL.mp4) · [Explore the architecture](swarm/README.md) · [Read the flight reports](docs/README.md)
+
+On our second mission, a rocket carried **9.8 tonnes** to a 165 × 201 km orbit. The satellite earned **$15,522 in simulated revenue** over 31 ticks. Debris destroyed it before it could recover the cost of launch. The mission [lost about $395,000](docs/INCIDENT-second-orbit.md). That gap between flight success and financial success is why the project includes both a physics simulator and a budget check.
+
+## Reproduce a flight offline
+
+From the repository root, run this with Python 3.11 or newer. It uses the standard library and recorded game data. No credentials, cloud services or model calls are needed.
+
+```sh
+python3 physics/exact_sim.py --verify
+```
+
+The [ascent simulator](physics/exact_sim.py) advances the vehicle in half-second steps using fourth-order Runge–Kutta integration. It replays three test-stand runs and one in-game launch. Look for `run 4 LIVE OK` and matching **165.0 × 180.2 km** orbits. “LIVE” identifies the recording. The command runs locally.
+
+The model stops at orbital insertion. The [first flight report](docs/INCIDENT-first-orbit.md) explains what happened next when cooling exhausted the battery.
+
+## How a proposal becomes a mission
+
+```mermaid
+flowchart LR
+    A[Market feeds] --> B[Scout]
+    B --> C[Strategist]
+    C --> D[Designer]
+    D <--> E[Tester]
+    E --> F[Owner review]
+    F --> G[Python executor]
+    G --> H[Game API]
+    H --> I[Stream recorder]
+    I --> J[(SQLite)]
+    J --> B
+```
+
+Four Claude agents assess ten industries. Only satellite proposals can progress to launch in this workflow. Agents write to shared SQLite tables. The executor holds the game credentials and defaults to preview mode.
+
+| Engineering question | Where to look |
+| --- | --- |
+| What if a plan changes after approval? | The [executor](swarm/executor.py) checks the approved digest, plan age and spending limits again. [Tests](tests/test_swarm.py) exercise stale and altered plans. |
+| What if the connection drops after submission? | The [recorder](ground/ingest.py) stores stream packets. The [mission daemon](ground/daemon.py) checks receipts and halts on ambiguous outcomes. |
+| How do we distinguish income from profit? | The [accounting logic](ground/double_down.py) compares cumulative profit across time windows. [Desk tests](tests/desks/test_double_down.py) cover the baseline calculation. |
+
+## Run the tests
+
+With [uv](https://docs.astral.sh/uv/) installed, create a local environment and run the suite from the repository root.
+
+```sh
+uv venv --python 3.13
+uv pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+```
+
+The [core tests](tests/) cover orbital mechanics, ground control and the swarm. The [desk tests](tests/desks/) cover individual industries and cross-desk accounting. For a smaller offline exercise, try the [stream replay drill](practice/README.md).
 
 ## The Strategist page
 
-**Live page:** https://bnl-swarm.lemonrock-9b39ea15.westus3.azurecontainerapps.io
+The hackathon deployment has been retired. After installing the dependencies above, start the [console](swarm/console.py) locally to explore the ten industry panels and mission review interface.
 
-This is where our agent swarm reports and where the owner answers it. It shows:
-
-- our power income, cash, debt and net value, plus market supply and product margins
-- a trend chart, a view (pursue, watch or avoid) and a next step for each of our ten industries
-- the Strategist's latest message, the satellite designs it tested, and any launch plan
-
-The charts update by themselves every 5 seconds. After signing in with the owner key, the owner can message the Strategist,
-reject a plan, pause new plans or stop a running one.
-
-**Access:** the page opens only from the venue network. Anyone there can read it; the controls need the owner key, which is
-never stored in this repository. From anywhere else, run it on your own machine:
-
-```bash
-uv venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m swarm feeds      # terminal 1: collects the public market data
-SWARM_OWNER_KEY=choose-one .venv/bin/python -m swarm console      # terminal 2: http://127.0.0.1:8080
+```sh
+.venv/bin/python -m swarm console
 ```
 
-That copy has its own database. It shows live market data and the saved history, but not the live page's messages, and its
-buttons do not control the live swarm. How the swarm works, its safety rules and how to deploy it are in
-[`swarm/README.md`](swarm/README.md).
+Open http://127.0.0.1:8080 and stop the server with Ctrl+C. The console alone starts no agents. On a clean checkout the charts start empty and owner controls are disabled. The [swarm guide](swarm/README.md) explains how the feed process loads saved history and collects fresh data when the game server is available. Model calls and cloud deployments can incur charges.
 
-## About this repository
+## Repository guide
 
-A starter repository for teams participating in the [Systems of Intelligence hackathon](https://mntnview-hack.durableintel.com/). Use this template to give your team a shared workspace for collaboration, code, infrastructure, and project documentation.
-
-Select **Use this template** on GitHub to create your team's repository, then invite your teammates as collaborators. GitHub repository access is separate from the Azure access configured below.
-
-For a hands-on synthetic rehearsal, run the [offline practice tools](practice/README.md).
-
-## Table of contents
-
-Follow these procedures in order. The original Azure trial owner completes Procedures 1 and 2; team members then use their assigned Entra accounts for Procedures 3 and 4.
-
-| Procedure | What it covers |
-|---|---|
-| [1. Sign up for a free Azure account](<Proc1 - Free Azure Trial.md>) | Create the team's Azure trial and record its subscription and tenant IDs. |
-| [2. Create team accounts and assign group access](<Proc2 - Invite Teammates.md>) | Run the Bash or PowerShell setup script to register subscription resource providers and create five Entra users, the Azure Admin group, `hack-rg`, and its Owner and SandboxGroup Data Owner assignments. Includes a manual alternative. |
-| [3. Recommended Azure services](<Proc3 - Recommended Azure Services.md>) | Choose services, configure service-specific data access, and assign managed-identity permissions. |
-| [4. Set up MCP servers for AI agents](<Proc4 - Recommended MCP Server Setup.md>) | Connect Microsoft Learn and Azure MCP servers in supported clients. |
-
-## Included tooling
-
-Run **one** of the equivalent team setup scripts locally or in the optional dev container. Procedure 2 lists the local prerequisites: PowerShell 7.3+ and Azure CLI, or Bash 4+, Azure CLI, `jq`, and `openssl`. On Windows, the Git Bash entry point uses PowerShell for Windows-safe credential storage.
-
-The `.devcontainer\devcontainer.json` configuration provides an optional Linux environment with Azure CLI, Bicep, PowerShell, **Docker-in-Docker**, and an **SSH server** for `gh codespace ssh`. Teams can build and run container images inside the dev container using its own Docker daemon, without sharing the host's Docker socket. Follow Procedure 2 to open it locally or in GitHub Codespaces. Existing containers must be rebuilt to pick up the Docker and SSH features.
-
-Docker-in-Docker requires a **privileged** dev container; use it only on a host that permits this. Local dev containers still require a host container runtime such as Docker Desktop; Codespaces supplies that runtime. See Procedure 3 for building `linux/amd64` images and pushing them to Azure Container Registry when free-trial ACR Tasks are unavailable.
-
-- **Bash:** `scripts\bootstrap-team.sh`
-- **PowerShell:** `scripts\bootstrap-team.ps1`
-
-The original trial owner runs the setup script for the team and can rerun the same command to complete missing setup; **no reuse flag is needed**. Each resource is checked before creation: existing valid resources are skipped, and only missing setup is created. Existing users and passwords are preserved, and credential files are written only for new users. Both versions use `scripts\resource-providers.json` to request registration of the required subscription providers, including AKS and its managed-identity, monitoring, and policy support. They skip providers already registered or registering and submit missing registrations **without waiting**. Confirm required providers show **Registered** before deploying services. Participants should not each rerun the script. Node.js/npm and MCP clients are not included; use an IT-approved environment for the MCP setup in Procedure 4.
-
-## Collaborate safely
-
-Keep application code, infrastructure definitions, and shared instructions in your team's repository. Never commit passwords, tokens, Azure credentials, database data, or container image exports. The setup scripts save initial credentials outside the workspace; import them into an approved password manager and distribute only each participant's own credentials. For container runs, import credentials before rebuilding the container.
-
-The `.gitignore` excludes common local state and sensitive files, but it does not replace reviewing changes before committing. After the event, follow the cleanup guidance in Procedures 2 and 3 to remove Azure resources and temporary team identities.
+- [Swarm](swarm/) coordinates agents, decisions and execution. [Ground](ground/README.md) contains telemetry, mission control and the industry desks.
+- [Physics](physics/) models ascent and orbital budgets. [Flight](flight/) holds the onboard programs for the simulation.
+- [Documentation](docs/README.md) indexes the mission reports, earlier prototypes, competition notes and archived setup guides.
+- [Team playbooks](PLAYBOOKS.md) describe the rehearsals. [Demo film](demo-film/) contains the presentation and its source files.
