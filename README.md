@@ -6,6 +6,16 @@ A Python system for running a simulated space company. Our team built it for the
 
 On our second mission, a rocket carried **9.8 tonnes** to a 165 × 201 km orbit. The satellite earned **$15,522 in simulated revenue** over 31 ticks. Debris destroyed it before it could recover the cost of launch. The mission [lost about $395,000](docs/INCIDENT-second-orbit.md). That gap between flight success and financial success is why the project includes both a physics simulator and a budget check.
 
+## Dashboard at tick 9,989
+
+By this late-match snapshot, BnL had recorded **$2,628,473 in simulated power income** and **$53,513 in service income**. The balance sheet showed **$48,148 in cash**, **$2,746,674 in debt**, and **−$2,377,238 in net economic value**.
+
+![Strategist dashboard showing the approval queue, power income, cash, debt, net economic value, and market supply](docs/strategist-finances.png)
+
+The Strategist recommended keeping ground rentals and telecom offers listed. Across ten industries, it marked two **Pursue**, six **Watch**, and two **Avoid**.
+
+![Strategist industry cards showing Ground Rental and Telecom marked Pursue and Rockets and Gas marked Watch](docs/strategist-industries.png)
+
 ## Reproduce a flight offline
 
 From the repository root, run this with Python 3.11 or newer. It uses the standard library and recorded game data. No credentials, cloud services or model calls are needed.
