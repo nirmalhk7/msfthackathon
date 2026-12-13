@@ -53,6 +53,7 @@ PY = os.path.join(ROOT, ".venv", "bin", "python")
 ROCKET_USD, FUEL_USD = 199089 * 1.08, 95000.0
 # Flyable from our pad with today's launch code (strategist ROUTES with cmd=True).
 CANDIDATES = [(d, dest) for d in ("twin", "single") if designs.DESIGNS[d].get("earth_buildable", True)
+              and designs.DESIGNS[d].get("autopilot", True)
               for dest, r in S.ROUTES.items() if r["cmd"]]
 
 
