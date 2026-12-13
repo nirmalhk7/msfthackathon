@@ -133,11 +133,148 @@ https://claude.ai/artifact/Cx5CDpGnqCQGVyssbBHpZ8 (private to its owner until th
 ## 8. Recommended next steps
 
 1. Stop the DSN fee bleed and confirm who is sending actions (see section 3).
-2. **First launch** (needs team approval, ~$85-100k fuel; the $199k rocket is at risk):
+   Close signed-in Team Console tabs, stop polling telemetry/state, and check cash with free `whoami` calls.
+2. Assign owners on the whiteboard lanes and pick the spending approver.
+3. **Recorder:** WebSocket → SQLite keyed by (`stream_epoch`, `seq`), with gap backfill and reconnect.
+4. **Practice sim + flight program** for `sso_polar` at azimuth ≈ -15.7°, passing many local runs.
+5. One **$2,000 test-stand run** to check the program against the real physics (approval needed).
+6. **First launch** (needs team approval, ~$85-100k fuel; the $199k rocket is at risk):
    wait for the flare to end (T+486) and `clear` weather; recorder running; buy ~414 t LOX,
    ~90 t LCH4, ~16 t LH2; `refuel_assembly`; `upload_flight_software` (phase `ascent`, source =
    `flight/ascent.py`); `bind_flight_software`; `launch_transit` to `sso_polar` at
    `launch_azimuth_deg: -15.7`. Confirm from `action_receipt` + `flight_playback`.
    Note `sso_polar` lists 52% collision risk vs ~21% at `leo_return`; check what that means first.
-3. Autopilot loop with the safety gates (docs/ENVIRONMENT.md), then economy + Claude strategist,
+7. Autopilot loop with the safety gates (docs/ENVIRONMENT.md), then economy + Claude strategist,
    then status page + demo rehearsal before 15:00.
+
+## BnLRareEarths update, Dec 12 2026, tick 3980
+
+BnLRareEarths uses BnL Corp. `co-36910` and tracks the company's $50M NEV goal.
+Read-only rehearsal passed. The desk placed no orders and sent no messages.
+At tick 3980 NEV was $3,498,382.66. The book showed 8 t refined demand at
+$120,000/t at `leo_freeflyer`, expiring tick 4101, and no rare-earth asks.
+Both rare-earth RFP bidding windows were closed. Refresh before acting.
+
+See `ground/README.md` for activation, limits and recovery. Avoid concurrent
+action senders. Contract settlement, freight custody and physical refining
+remain unverified. Only local limit orders and inquiries can run live.
+
+## BnL Corp. satellite desk, Dec 12 2026, tick 4960
+
+BnLSatellites operates locally as a division of BnL Corp. (`co-36910`, SaxaVord).
+Run `.venv/bin/python -m ground.satellites` for the read-only report. The
+scheduled seller uses `--watch --sign` every minute and reviews the full market
+every two to three minutes. BnL owns satellite listing `lst-42064`. The command checks
+the company ID and home port before reading the inbox or sending actions.
+Coordinate with the ground desk before
+any live action. Hold compute launches until a buyer commits. Stop expansion
+at 400 satellites including pending launches. Verify individual revenue and
+continued orbital presence before counting a satellite as successful.
+
+The seller accepts incoming buyer-funded licenses for BnL's listed satellite
+designs (`bp-43926`, `bp-43949`, `bp-43952`) from $999 each and the
+collision-avoidance program `edge-39541` from $5,625. Higher public asking
+prices apply. Require 25% markup on verified costs. Count only completed
+sales, once per contract ID. Inspect unresolved receipts before retrying.
+No automatic hardware, power, survey or freight commitments.
+
+The game still lists the separate Uchinoura company (`co-40217`). The live
+schema exposes no merge or company deletion operation. Its cash, listings,
+failed solar satellite and unlaunched compute kit remain with that registration.
+Keep its ledger and credentials separate. Do not include its revenue in BnL's
+results. The BnL satellite ledger is `.cache/co-36910-satellites.sqlite`.
+See the [account reconciliation and draft organizer request](docs/satellite-accounts.md).
+
+## BnL Refinery, Dec 12 2026, epoch 9
+
+Read-only every two minutes via `.venv/bin/python -m ground.refinery`.
+Private dashboard and ledger live under `.cache/refinery/`. No funds,
+inventory, orders or customers assigned. BnLRareEarths retains its orders
+and outreach. BnLSatellites retains its hardware and budget. Coordinate
+before reserving any lot, contacting a counterparty or changing live mode.
+
+At tick 4461 SpaceY bid $40,000/t for 0.45 t refined rare at leo_return
+through tick 4843. No feedstock ask. Allow at most $14,310 before sale
+fee across the whole order for 25% markup. A shipyard berth does not
+confirm processing. Earth export requires physical return and sale.
+Fiberglass surveyed lunar demand without committing stock (msg-42583).
+Use fresh observations. A 32-tick history can miss trades between scans.
+
+## Combined BnL revenue monitor, Dec 12 2026
+
+Read `.cache/orchestrator/latest.json` for private, read-only assignments
+across nine desks. Verify freshness and coordinate through the listed owner.
+The $50M combined revenue goal is separate from NEV. See `ground/README.md`
+for accounting coverage, startup and recovery. No automated bids or outreach.
+
+### Refinery resumed, Dec 12 2026, epoch 11
+
+Verified co-36910 at SaxaVord, cislunar_nea. Preserved the epoch 9 ledger.
+Read-only scans resumed at tick 5225. RareEarths owns contact on ord-43132.
+Refinery screens 1.6 t feedstock for 0.48 t nominal output at leo_return.
+At $75,000/t, all costs before the sale fee must stay within $28,620 per
+batch. No verified feedstock or processing contract. Check fresh catalog
+collision risk before considering deployment. No assigned budget.
+
+## BnL Fiber · Dec 12, 2026
+
+Run `.venv/bin/python -m ground.fiber` for a read-only market snapshot.
+Use archived messages if the short stream window has expired. At tick 5469
+BnL lacked a yard, no external fiber bids appeared, and 0.45 t refined rare
+was missing. Buying 0.70 t silicon alone at leo_freeflyer cost an estimated
+$3,165.65 including clearing fees. Nominal 0.60 t ZBLAN returned and sold
+on Earth yielded an estimated $104,863.25 gross, allowing $1,038.24 in
+total costs for 100× net profit on cost. No production or sale verified.
+
+Nonbinding inquiries only. See msg-45353 through msg-45356, msg-45527 and
+msg-45528. Orbital Foundry quoted $450k per dedicated trip up to 7 t
+(msg-45442). KlingonsUnited offered a $9k license, excluding vehicle and
+transport (msg-45441). The 11-batch plan was canceled. At tick 5461 BnL
+countered at $300 for spare capacity and asked Starbound about a separately
+funded pilot with a $5,000 delivery fee (msg-45582, msg-45583). Neither is
+a booking. Verify custody, fees, operating yard, inputs, safe transit and
+physical return before committing funds. No authorization to sign.
+
+Starbound gave a conditional yes (msg-45775, tick 5481) for a buyer-funded
+pilot, contingent on safe production and supplier pricing. Return funding
+remains unconfirmed. Follow-ups msg-45933 to msg-45937 and msg-46143 to
+msg-46144. No buyer signed. After the $5,000 public quote (msg-45955),
+reduced the nonbinding coordination fee to $3,500 then $2,500. Only
+lst-46106 should remain live for Fiber. Buyer pays all costs directly.
+At $2,500 the 100× net target allows at most $24.75 in BnL costs, including
+fees. A zero cost basis yields no defined profit multiple. No auto-repricing.
+
+At tick 5552 Ad Astra had 10 t refined rare listed at llo_depot for
+$120,000/t (ord-46135), $54,270 incl. fees for 0.45 t. Asked for $39,500
+before fees including 0.70 t silicon and informed Starbound (msg-46169,
+msg-46170). No confirmed bundle or safe yard. Check live inputs before use.
+
+Tick 5596 update supersedes lst-46106. Latest Fiber listing lst-46259
+(tick 5588) asks $1,999 per buyer-funded pilot on verified delivery.
+BnL cost ceiling for 100× net is $19.79. Asked sanav for yard evidence
+(msg-46229) and requested transport quotes (msg-46286). Fiberglass confirmed
+pickup only (msg-46243). With 0.5 t from Fiberglass and 0.2 t Bluehats,
+silicon at leo_freeflyer totals $3,165.25 including fees. Ad Astra's
+0.45 t at llo_depot costs $54,270. At $104,865.09 projected Earth proceeds,
+$45,430.84 remains after materials and coordination to cover processing,
+both transport legs, other costs and buyer profit. No orders reserved,
+no operating yard confirmed and no binding client. Check live conditions.
+
+### Refinery trading, Dec 12 2026, tick 6443
+
+The two-minute monitor runs `.venv/bin/python -m ground.refinery --trade`.
+Approved up to $100,000 cumulative spend from unreserved cash on funded
+local oxygen and structural parts trades. The controller protects $850,000
+for Satellites and RareEarths, excludes orders assigned elsewhere and
+requires 25% markup including both clearing fees. No borrowing, launches,
+hardware or contract signing. No refinery inventory, revenue or spending
+at tick 6443. Check the live ledger before relying on this baseline.
+
+Eight private inquiries confirmed at ticks 6286–6287 and 6387. Uzay offers
+LOX pickup only. Fiberglass declined $2,000/t. The GEO parts introduction
+fee remains unconfirmed. Ground reviews those GEO orders. Avoid duplicate
+contact and check Freight and Mining before any delivery commitments.
+Preserve both SQLite files in .cache/refinery. Never replay a pending order.
+A server restart can continue only with matching prior orders from two
+independent sellers, advancing tick and sequence, verified account and
+world, and no pending order. Epoch 13 continuity verified at tick 6443.

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal dashboard · Space Race</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:#17243b;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1160px,93%);margin:auto}
+header{background:#101e36;color:white}
+header>div,.line,nav,.pair,.legend,.bar{display:flex;align-items:center;gap:12px}
+header>div{height:62px;font-size:17px;letter-spacing:-.4px}
+header small{margin-left:auto;color:#b5c6dc;font:12px monospace;letter-spacing:1px}
+header svg{width:36px;color:#65e2c7}
+.line{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:32px;letter-spacing:-1.2px;margin:0}
+main>.line{margin:30px 0 20px}
+#status,small{font-size:13px;color:#5a6a80}
+#error{color:#a23923}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #d8dfe9;border-radius:8px;padding:9px 14px}
+button,select,tr[data-row]{cursor:pointer}
+button:hover,tr[data-row]:hover{background:#edf4fa}
+button:disabled{opacity:.65}
+#refresh{background:#174fc2;color:white;border:none;font-weight:600}
+#refresh:hover{background:#123d98}
+nav{border-bottom:1px solid #d5ddea;gap:24px}
+nav button{border:0;border-radius:0;background:transparent;padding:11px 2px;color:#58687d;font-weight:600;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{color:#174fc2;border-color:currentColor}
+nav span{font-size:12px;background:#e5ebf4;padding:2px 7px;border-radius:6px;margin-left:5px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}
+section,article,dialog{border-radius:14px;background:white;border:1px solid #dfe5ef;overflow:hidden}
+article{padding:20px 24px}
+h2{font-size:17px;letter-spacing:-.3px;margin:0}
+.pair{gap:9%;margin-top:16px}
+#ring{border-radius:50%;width:154px;aspect-ratio:1;display:grid;place-items:center;flex:none}
+#ring>div{width:76%;aspect-ratio:1;border-radius:50%;background:white;display:grid;align-content:center;text-align:center}
+#total{font-size:32px;line-height:1.15}
+#legend{flex:1}
+.legend,.bar{width:100%;border:0;font-size:13px;padding:5px 4px;text-align:left;gap:8px}
+.legend i{height:10px;width:10px;border-radius:3px;flex:none}
+.legend b,.bar b{margin-left:auto}
+#bars{margin-top:14px}
+.bar{display:grid;grid-template-columns:36% 1fr 28px;min-height:30px}
+.bar span{height:9px;border-radius:3px;background:#edf2f9;overflow:hidden}
+.bar i{display:block;height:100%;background:#3876e6;border-radius:3px}
+section>.line{padding:18px 20px}
+input{width:260px;margin-left:auto}
+select{max-width:220px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+td,th{padding:14px 20px;border-top:1px solid #e7ebf1}
+th{background:#f8fafd;color:#566780;white-space:nowrap;font-size:12px}
+td:first-child{width:43%;min-width:260px}
+td small{display:block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+td button,th button{padding:0;text-align:left;border:none;background:transparent;font-weight:600}
+td button{color:#174fc2}
+td:last-child{color:#718198;font-size:18px}
+dialog{width:min(550px,94%);color:inherit;overflow:auto;padding:24px;overflow-wrap:anywhere}
+dialog::backdrop{background:#101e3677}
+dt{color:#58687d;font-size:12px;margin-top:13px}
+dd{margin:2px 0;white-space:pre-wrap}
+footer{padding:16px 0 32px;color:#60718b;font-size:12px}
+#empty{text-align:center;padding:30px}
+@media(max-width:900px){.charts{grid-template-columns:1fr}.pair{gap:6%}}
+@media(max-width:600px){article,section>.line{padding:15px}#ring{width:110px}nav{gap:10px;justify-content:space-between}nav button{font-size:13px}h1{font-size:26px}input,select{width:100%;max-width:none}.legend{font-size:12px}header small{font-size:10px}td,th{padding:12px}td small{max-width:235px}.line{gap:8px}}
+</style>
+<header><div><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="20" ry="6" transform="rotate(-35 20 20)"/><circle cx="32" cy="10" r="3" fill="currentColor"/></svg><strong>Space Race</strong><small id="clock">Connecting…</small></div></header>
+<main>
+<div class="line"><div><h1>Deal dashboard</h1><div id="status" role="status"></div></div><button id="refresh">↻ &nbsp;Refresh</button></div>
+<p id="error" role="alert"></p>
+<div id="content" hidden>
+<nav aria-label="Deal views"></nav>
+<div class="charts">
+<article><h2 id="groupTitle"></h2><div class="pair"><div id="ring"><div><strong id="total"></strong><small id="unit"></small></div></div><div id="legend"></div></div></article>
+<article><h2 id="barTitle"></h2><div id="bars"></div></article>
+</div>
+<section>
+<div class="line"><h2 id="heading"></h2><input type="search" placeholder="Search all fields…" aria-label="Search deals"><select aria-label="Filter by category"></select></div>
+<div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+<div id="empty" hidden></div>
+</section>
+<footer>Local cache · Free WebSocket clock · Read only · Peer descriptions and terms are unverified.</footer>
+</div>
+<dialog><div class="line"><h2>Deal details</h2><button onclick="this.closest('dialog').close()">Close</button></div><dl></dl></dialog>
+</main>
+<script>
+const $ = selector => document.querySelector(selector)
+const palette = ['#3067db','#0aa78c','#ec9736','#8865d6','#dc627c','#42b6d5']
+const views = {
+ listings: {label:'Listings',group:'service_kind',other:'node_id',title:'Service mix',bars:'Top locations',columns:{service_kind:'Service',company_id:'Seller',node_id:'Location',capacity:'Capacity',unit_price:'Unit price',updated_tick:'Updated tick'},sub:'description'},
+ contracts: {label:'Contracts',group:'status',other:'counterparty_id',title:'Contract status',bars:'Top counterparties',columns:{id:'Contract',status:'Status',counterparty_id:'Counterparty',payment:'Payment',duration_ticks:'Duration (ticks)'},sub:'terms'},
+ rfps: {label:'RFPs',group:'kind',other:'target_node',title:'Request types',bars:'Top target locations',columns:{title:'Request for proposals',target_node:'Target',bid_count:'Bids',bid_deadline_tick:'Bid deadline (tick)',deadline_tick:'Due tick',payout:'Payout'},sub:'id'}
+}
+let data, liveTick, lastRead, view='listings', sortKey, direction
+const search=$('input'), filter=$('select')
+function add(parent,tag,text,cls){
+ const el=document.createElement(tag)
+ el.textContent=text
+ if(cls) el.className=cls
+ parent.append(el)
+ return el
+}
+function label(value){
+ return String(value??'Unknown').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
+}
+function display(key,value){
+ if(value==null)return '—'
+ if(typeof value==='object')return JSON.stringify(value,null,2)
+ if(['payment','unit_price','payout'].includes(key))return '$'+value.toLocaleString('en-US',{maximumFractionDigits:8})
+ return ['service_kind','kind','node_id','target_node','status'].includes(key)?label(value):String(value)
+}
+function groups(rows,key){
+ const counts=new Map()
+ for(const row of rows){
+  const name=String(row[key]??'Unknown')
+  counts.set(name,(counts.get(name)||0)+1)
+ }
+ return [...counts].sort((a,b)=>b[1]-a[1])
+}
+function charts(rows,v){
+ $('#groupTitle').textContent=v.title
+ $('#barTitle').textContent=v.bars
+ $('#total').textContent=rows.length
+ $('#unit').textContent=v.label
+ $('#legend').replaceChildren()
+ $('#bars').replaceChildren()
+ let angle=0
+ const slices=[]
+ groups(rows,v.group).forEach(([name,count],i)=>{
+  const color=palette[i%palette.length], end=angle+360*count/rows.length
+  slices.push(color+' '+angle+'deg '+end+'deg')
+  angle=end
+  const item=add($('#legend'),'button','','legend')
+  add(item,'i','').style.background=color
+  add(item,'span',label(name))
+  add(item,'b',count)
+  item.onclick=()=>{filter.value=filter.value===name?'':name;render()}
+ })
+ $('#ring').style.background=rows.length?'conic-gradient('+slices.join(',')+')':'#edf2f9'
+ const top=groups(rows,v.other).slice(0,5)
+ for(const [name,count] of top){
+  const item=add($('#bars'),'div',display(v.other,name),'bar')
+  add(add(item,'span',''),'i','').style.width=100*count/top[0][1]+'%'
+  add(item,'b',count)
+ }
+ $('.charts').style.display=rows.length?'grid':'none'
+}
+function details(row){
+ $('dl').replaceChildren()
+ for(const [key,value] of Object.entries(row)){
+  add($('dl'),'dt',label(key))
+  add($('dl'),'dd',display(key,value))
+ }
+ $('dialog').showModal()
+}
+function showAge(){
+ if(!data)return
+ const tick=data.ticks[view]
+ const age=liveTick==null||tick==null?'':liveTick>=tick?' · '+(liveTick-tick)+' ticks behind':' · Check cache epoch'
+ $('#status').textContent=tick==null?'No local snapshot':'Cached tick '+tick+age
+}
+function render(){
+ const v=views[view]
+ showAge()
+ $('#heading').textContent=v.label
+ const query=search.value.trim().toLowerCase()
+ const rows=data[view].filter(row=>
+  (!filter.value||String(row[v.group]??'Unknown')===filter.value) &&
+  (!query||Object.entries(row).some(([key,x])=>[display(key,x),String(x)].some(s=>s.toLowerCase().includes(query)))))
+ if(sortKey)rows.sort((a,b)=>{
+  const x=a[sortKey], y=b[sortKey]
+  if(typeof x==='number'&&typeof y==='number')return direction*(x-y)
+  return direction*String(x).localeCompare(String(y),'en',{numeric:true})
+ })
+ charts(rows,v)
+ $('thead').replaceChildren()
+ const head=add($('thead'),'tr','')
+ for(const [key,title] of Object.entries(v.columns)){
+  const button=add(add(head,'th',''),'button',title+(sortKey===key?(direction===1?' ↑':' ↓'):''))
+  button.onclick=()=>{direction=sortKey===key?-direction:1;sortKey=key;render()}
+ }
+ add(head,'th','')
+ $('tbody').replaceChildren()
+ for(const row of rows){
+  const tr=add($('tbody'),'tr','')
+  tr.dataset.row=''
+  tr.onclick=()=>details(row)
+  Object.keys(v.columns).forEach((key,i)=>{
+   const value=display(key,row[key])
+   if(i)return add(tr,'td',value)
+   const cell=add(tr,'td','')
+   add(cell,'button',value)
+   add(cell,'small',display(v.sub,row[v.sub]??row.id))
+  })
+  add(tr,'td','›')
+ }
+ $('#empty').hidden=rows.length>0
+ $('#empty').textContent=data[view].length?'No matches. Clear search or change the filter.':data.ticks[view]==null?'No local snapshot available.':'No '+v.label.toLowerCase()+' in this cached snapshot.'
+}
+function selectView(key,keep=false){
+ view=key
+ const v=views[key], previous=filter.value
+ if(!keep){search.value='';sortKey=null}
+ $('nav').replaceChildren()
+ for(const [name,config] of Object.entries(views)){
+  const button=add($('nav'),'button',config.label)
+  add(button,'span',data.ticks[name]==null?'—':data[name].length)
+  button.setAttribute('aria-pressed',name===view)
+  button.onclick=()=>selectView(name)
+ }
+ filter.replaceChildren(new Option('All categories',''))
+ for(const [name] of groups(data[key],v.group))filter.add(new Option(label(name),name))
+ if(keep)filter.value=previous
+ if(filter.selectedIndex<0)filter.selectedIndex=0
+ render()
+}
+async function refresh(){
+ $('#refresh').disabled=true
+ $('#refresh').textContent='Refreshing…'
+ $('#error').textContent=''
+ try{
+  const response=await fetch('/api/deals')
+  if(!response.ok)throw Error()
+  const next=await response.json()
+  if(data && JSON.stringify(data)===JSON.stringify(next)){lastRead=liveTick;return}
+  data=next
+  lastRead=liveTick
+  selectView(view,true)
+  $('#content').hidden=false
+ }catch{
+  $('#error').textContent='Local cache unavailable. '+(data?'Showing last snapshot. ':'')+'Retry when the cache is readable.'
+ }finally{
+  $('#refresh').disabled=false
+  $('#refresh').textContent='↻  Refresh'
+ }
+}
+search.oninput=filter.onchange=render
+$('#refresh').onclick=refresh
+async function followClock(){
+ let tick=null
+ try{
+  const response=await fetch('/api/clock')
+  if(response.ok)tick=(await response.json()).tick
+ }catch{}
+ $('#clock').textContent=tick==null?'Stream offline':'Live tick '+tick
+ liveTick=tick
+ showAge()
+ if(tick!=null && lastRead==null)lastRead=tick
+ if(tick!=null && Math.abs(tick-lastRead)>=10 && !$('#refresh').disabled){
+  lastRead=tick
+  await refresh()
+ }
+ setTimeout(followClock,1500)
+}
+followClock()
+refresh()
+</script>
+</html>
