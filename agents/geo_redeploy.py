@@ -89,10 +89,23 @@ def main():
     phase = "RUN" if sats() and not load_held() else "WAIT"
     last_report = None
     while True:
+        try:
+            phase, last_report, done = step(phase, last_report)
+        except Exception as e:                       # network blips must not kill the watcher
+            log("error_retrying", error="%s: %s" % (type(e).__name__, str(e)[:160]))
+            time.sleep(20)
+            continue
+        if done:
+            return
+
+
+def step(phase, last_report):
+    """One pass of the WAIT / RUN loop. Returns (phase, last_report, done)."""
+    if True:
         tick, deb = debris()
         if tick >= END_TICK:
             log("geo_redeploy_stop", reason="match over")
-            return
+            return phase, last_report, True
         if phase == "WAIT":
             band = int(deb // 25)
             if band != last_report:
@@ -109,7 +122,7 @@ def main():
                 save_held(kept)
                 phase = "RUN"
             time.sleep(30)
-            continue
+            return phase, last_report, False
         # RUN: keep deployed satellites healthy, retreat if debris spikes
         if deb > REPACK_ABOVE_T:
             held = load_held()
@@ -120,8 +133,7 @@ def main():
                         held.append([a.get("label"), kit])
                         save_held(held)
             log("repacked_for_debris", tick=tick, geo_debris_t=round(deb, 1), held=len(held))
-            phase, last_report = "WAIT", None
-            continue
+            return "WAIT", None, False
         for a in sorted(sats(), key=lambda a: a.get("health") or 0):
             h = a.get("health") or 0
             if FLOOR <= h < HEAL_BELOW:
@@ -132,6 +144,7 @@ def main():
                         save_held(load_held() + [[a.get("label"), kit]])
                     log("healed", label=a.get("label"), old=a["assembly_id"], new=new, health_before=h, guardian=bound)
         time.sleep(5)
+        return phase, last_report, False
 
 
 if __name__ == "__main__":
